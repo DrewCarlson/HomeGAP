@@ -61,11 +61,14 @@ class HomelabMesh(private val dir: String, private val now: () -> Long = ::nowMi
         status()?.error?.let { error(it) }
     }
 
-    /** The interface's peers as the agent last saw them, or null before it applied the current mesh. */
+    /**
+     * The interface's peers as the agent last saw them, or null before its first mesh. A new spec
+     * keeps the last peers until the agent applies it: the agent changes peers in place, so their
+     * handshakes stay true.
+     */
     fun peers(): List<Mesh.PeerStatus>? {
         val status = status() ?: return null
-        val wanted = Files.readTextOrNull(specFile) ?: return null
-        return status.peers.takeIf { status.applied == Mesh.specHash(wanted) }
+        return status.peers.takeIf { status.applied != null }
     }
 
     private companion object {
