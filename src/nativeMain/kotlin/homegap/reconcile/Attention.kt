@@ -13,6 +13,7 @@ import homegap.api.NodeStatusDto
 import homegap.api.ServiceNodeHealthDto
 import homegap.api.ServiceStatusDto
 import homegap.api.StatusSnapshot
+import homegap.api.TrustedNodeDto
 
 private const val DETAIL_LENGTH = 160
 private const val SECONDS_PER_DAY = 86_400
@@ -24,6 +25,10 @@ private const val EXPIRY_WARNING_DAYS = 14
 private const val EXPIRY_SEVERE_DAYS = 7
 
 private const val EXPIRY_ID = "certificates:expiry"
+
+/** The screen of the trusted nodes, and the state of a node that joined. */
+private const val TRUSTED_ROUTE = "nodes"
+private const val TRUSTED_JOINED = "joined"
 
 private fun renewalIsLate(issued: IssuedCertificateDto, nowSeconds: Long) =
     renewalIsLate(notAfter = issued.notAfter, renewAt = issued.renewAt, nowSeconds = nowSeconds)
@@ -40,6 +45,7 @@ internal fun attentionItems(snapshot: StatusSnapshot, since: Map<String, Long>):
     val certCause = list.addCertificateItems()
     list.addHomelabIsolation()
     snapshot.nodes.forEach { list.addNodeItems(it, certCause) }
+    snapshot.trustedNodes.forEach { list.addTrustedItems(it) }
     snapshot.services.forEach { list.addServiceItems(it) }
     snapshot.labelErrors.forEach { list.addLabelError(it) }
     snapshot.dns.forEach { list.addDnsItem(it) }
@@ -74,6 +80,42 @@ private class AttentionList(private val snapshot: StatusSnapshot, private val si
             selection = finding.selection,
             parent = finding.parent,
         )
+    }
+
+    // ------------------------------------------------------------------ trusted nodes
+
+    /**
+     * The items of a trusted node: a machine that waits for the owner, a node that does not
+     * answer, a stack that is out of date, and a certificate that the homelab cannot order.
+     */
+    fun addTrustedItems(node: TrustedNodeDto) {
+        val id = node.id
+        node.request?.let { request ->
+            val detail = "from ${request.from}; its check code: ${request.checkCode}"
+            add(Finding("trusted:$id:join", Health.DEGRADED, "A machine asks to join as $id", detail, TRUSTED_ROUTE, id))
+        }
+        if (node.state != TRUSTED_JOINED || !node.configured) return
+        if (!node.reachable) {
+            val detail = when {
+                node.reachedAt == null -> "it gave no answer through the tunnel yet"
+                else -> "the homelab gets no answer through the tunnel${node.error?.let { ": $it" }.orEmpty()}"
+            }
+            add(Finding("trusted:$id:down", Health.DEGRADED, "The trusted node $id does not answer", detail, TRUSTED_ROUTE, id))
+            return
+        }
+        if (node.outOfDate) {
+            val detail = when {
+                node.updateService -> "its update service brings it up to date"
+                else -> "its owner runs update.sh on the machine"
+            }
+            add(Finding("trusted:$id:update", Health.DEGRADED, "The trusted node $id is out of date", detail, TRUSTED_ROUTE, id))
+        }
+        val certificate = node.certificate
+        if (certificate?.state == "failed") {
+            val detail = certificate.error ?: "the order failed"
+            val title = "The certificate of the trusted node $id cannot be ordered"
+            add(Finding("trusted:$id:certificate", Health.DEGRADED, title, detail, TRUSTED_ROUTE, id))
+        }
     }
 
     // ------------------------------------------------------------------ certificate

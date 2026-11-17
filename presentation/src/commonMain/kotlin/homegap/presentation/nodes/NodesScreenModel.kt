@@ -23,6 +23,7 @@ data class NodesScreenModel(
     val filter: ProblemsFilterModel,
     /** The mesh. Null before the first pass that reads it. */
     val mesh: MeshMatrixModel?,
+    val trusted: TrustedPanelModel,
     /** The row that the Inspector shows, so the list can mark it. */
     val selected: Location? = null,
     override val inspector: InspectorModel? = null,

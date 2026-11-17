@@ -36,6 +36,7 @@ data class NodesScreenProps(
 @Inject
 class NodesScreenPresenter(
     private val nodeActions: NodeActions,
+    private val trustedActions: TrustedNodeActions,
 ) : Presenter<NodesScreenProps, NodesScreenModel> {
     @Composable
     override fun model(props: NodesScreenProps): NodesScreenModel {
@@ -72,6 +73,7 @@ class NodesScreenPresenter(
                 )
             },
             mesh = status.mesh?.let { mesh -> meshMatrix(mesh.toPanelModel(now)) },
+            trusted = trustedActions.panel(status, now),
             selected = selected?.let { Location(Route.Nodes, it.id) },
             inspector = selected?.let { node ->
                 nodeInspector(

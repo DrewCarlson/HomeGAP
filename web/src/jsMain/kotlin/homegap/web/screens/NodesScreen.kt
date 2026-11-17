@@ -7,10 +7,16 @@ import homegap.presentation.nodes.FleetRowModel
 import homegap.presentation.nodes.MeshMatrixModel
 import homegap.presentation.nodes.NodesScreenModel
 import homegap.presentation.nodes.RolloutStripModel
+import homegap.presentation.nodes.TrustedInviteModel
+import homegap.presentation.nodes.TrustedPanelModel
+import homegap.presentation.nodes.TrustedRowModel
+import homegap.presentation.ui.ActionStyle
+import homegap.presentation.ui.FieldKind
 import homegap.presentation.routing.Location
 import homegap.presentation.ui.ProblemsFilterModel
 import homegap.web.routing.HashRouter
 import homegap.web.ui.*
+import kotlinx.browser.window
 import org.jetbrains.compose.web.dom.*
 
 /** The fleet of nodes and the mesh they share. Per-node actions live in the Inspector. */
@@ -27,6 +33,100 @@ fun NodesScreen(
         onOpen = onOpen,
     )
     model.mesh?.let { Mesh(it) }
+    Trusted(model.trusted)
+}
+
+private const val TRUSTED_NOTE = "A machine with no public name and no open port. It shows the maintenance page " +
+    "for the names that the nodes pass through while the homelab is away."
+
+/** The trusted node: its state, the join of a machine, and the invite for one. */
+@Composable
+private fun Trusted(panel: TrustedPanelModel) {
+    Figure(
+        title = "Trusted node",
+        note = TRUSTED_NOTE,
+        flush = panel.rows.isNotEmpty(),
+    ) {
+        if (panel.rows.isNotEmpty()) {
+            Table({ classes("fleet") }) {
+                Thead {
+                    Tr { listOf("Node", "State", "Certificate", "").forEach { header -> Th { Text(header) } } }
+                }
+                Tbody {
+                    panel.rows.forEach { row -> key(row.id) { TrustedRow(row) } }
+                }
+            }
+        }
+        panel.invite?.let { TrustedInvite(it, panel.onDismissInvite) }
+        panel.newId?.let { typed ->
+            Div({ classes("form-body") }) {
+                TextField(
+                    label = "Name of the new trusted node",
+                    value = typed,
+                    placeholder = "guard",
+                    kind = FieldKind.Identifier,
+                    onChange = panel.onNewId,
+                )
+                ActionButton(
+                    text = panel.add.label,
+                    style = ButtonStyle.Primary,
+                    enabled = panel.add.enabled,
+                    tooltip = panel.add.tooltip,
+                    onClick = { panel.add.onClick?.invoke() },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrustedRow(row: TrustedRowModel) {
+    Tr {
+        Td({ classes("fleet-node") }) { B { Text(row.id) } }
+        Td({ classes("fleet-health") }) {
+            Div({ classes(row.health.toneClass) }) { Text(row.status) }
+            if (row.detail.isNotEmpty()) Div({ classes("small", "muted") }) { Text(row.detail) }
+            row.checkCode?.let { code -> Div({ classes("small", "mono") }) { Text("Check code: $code") } }
+        }
+        Td({ classes("fleet-wide", row.certificateHealth.toneClass) }) { Text(row.certificate) }
+        Td {
+            Div({ classes("row-actions") }) {
+                row.actions.forEach { action ->
+                    ActionButton(
+                        text = action.label,
+                        style = when (action.style) {
+                            ActionStyle.Primary -> ButtonStyle.Primary
+                            ActionStyle.Danger -> ButtonStyle.Danger
+                            else -> ButtonStyle.Default
+                        },
+                        small = true,
+                        onClick = { action.onClick?.invoke() },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrustedInvite(invite: TrustedInviteModel, onDismiss: () -> Unit) {
+    Div({ classes("form-body") }) {
+        P { Text("Run this on the machine of ${invite.node}, in the next 24 hours. It works for one machine.") }
+        Div({ classes("copy-row") }) {
+            Span({ classes("mono", "small", "ellipsis") }) { Text(invite.command) }
+            ActionButton(
+                text = "Copy",
+                small = true,
+                onClick = { window.navigator.clipboard.writeText(invite.command) },
+            )
+            ActionButton(
+                text = "Done",
+                small = true,
+                onClick = onDismiss,
+            )
+        }
+        P({ classes("muted", "small") }) { Text(invite.note) }
+    }
 }
 
 @Composable

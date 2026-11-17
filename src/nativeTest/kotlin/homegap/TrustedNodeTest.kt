@@ -22,6 +22,7 @@ import homegap.state.StateStore
 import homegap.trust.CheckCode
 import homegap.trust.JoinReply
 import homegap.trust.TrustedNodes
+import homegap.trust.TrustedSetup
 import homegap.trust.TrustedStack
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -138,7 +139,7 @@ class TrustedNodeTest {
             val token = fixture.invite()
             val machine = keys()
             join(token, machine)
-            fixture.nodes.takeRequests(fixture.cfg)
+            fixture.nodes.takeRequests(fixture.ctx)
             val asked = fixture.nodes.status(fixture.cfg).single()
             assertEquals(TrustedNodes.ASKED, asked.state)
             assertEquals(CheckCode.of(machine), asked.request?.checkCode)
@@ -170,7 +171,7 @@ class TrustedNodeTest {
             val machine = keys()
             assertEquals(Trust.Plan(), fixture.nodes.plan(fixture.ctx))
             join(token, machine)
-            fixture.nodes.takeRequests(fixture.cfg)
+            fixture.nodes.takeRequests(fixture.ctx)
             fixture.nodes.accept(fixture.ctx, "guard")
 
             val plan = fixture.nodes.plan(fixture.ctx)
@@ -196,7 +197,7 @@ class TrustedNodeTest {
             val token = fixture.invite()
             val machine = keys()
             join(token, machine)
-            fixture.nodes.takeRequests(fixture.cfg)
+            fixture.nodes.takeRequests(fixture.ctx)
             fixture.nodes.decline(fixture.ctx, "guard")
             fixture.server.reload()
 
@@ -213,7 +214,7 @@ class TrustedNodeTest {
         app(fixture) {
             val token = fixture.invite()
             join(token, keys())
-            fixture.nodes.takeRequests(fixture.cfg)
+            fixture.nodes.takeRequests(fixture.ctx)
             fixture.nodes.accept(fixture.ctx, "guard")
             assertFailsWith<IllegalStateException> { fixture.invite() }
 
@@ -221,6 +222,49 @@ class TrustedNodeTest {
             assertEquals(TrustedNodes.NEW, fixture.nodes.status(fixture.cfg).single().state)
             fixture.invite()
         }
+    }
+
+    @Test
+    fun aRequestWithTheCheckCodeOfTheSetupOverSshNeedsNoOwner() {
+        val fixture = Fixture()
+        app(fixture) {
+            val token = fixture.invite()
+            val machine = keys()
+            // The setup read this code on the machine that the owner gave it.
+            fixture.nodes.setupDone("guard", CheckCode.of(machine), error = null)
+            join(token, machine)
+            fixture.nodes.takeRequests(fixture.ctx)
+            assertEquals(TrustedNodes.JOINED, fixture.nodes.status(fixture.cfg).single().state)
+        }
+        val early = Fixture()
+        app(early) {
+            val token = early.invite()
+            val machine = keys()
+            // The request arrives before the setup read the code on the machine.
+            join(token, machine)
+            early.nodes.takeRequests(early.ctx)
+            assertEquals(TrustedNodes.ASKED, early.nodes.status(early.cfg).single().state)
+            early.nodes.setupDone("guard", CheckCode.of(machine), error = null)
+            early.nodes.takeRequests(early.ctx)
+            assertEquals(TrustedNodes.JOINED, early.nodes.status(early.cfg).single().state)
+        }
+        val other = Fixture()
+        app(other) {
+            val token = other.invite()
+            other.nodes.setupDone("guard", CheckCode.of(keys()), error = null)
+            // Another machine used the invite first: the owner decides.
+            join(token, keys(mesh = KEY_A))
+            other.nodes.takeRequests(other.ctx)
+            assertEquals(TrustedNodes.ASKED, other.nodes.status(other.cfg).single().state)
+        }
+    }
+
+    @Test
+    fun theSetupOverSshRunsTheCommandOfAnInviteAndReadsTheCheckCode() {
+        val script = TrustedSetup.script("curl -fsSL https://vpn-join.test.example.net/token/install.sh | sh")
+        assertContains(script, "HOMEGAP_TRUSTED_DIR='/opt/homegap-trusted' HOMEGAP_UPDATE_SERVICE=yes")
+        assertContains(script, "curl -fsSL https://vpn-join.test.example.net/token/install.sh | sh")
+        assertTrue(script.lines().last().startsWith("echo \"CODE=$(cat '/opt/homegap-trusted'/state/check-code)"))
     }
 
     @Test

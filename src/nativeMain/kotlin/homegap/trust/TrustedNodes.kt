@@ -83,24 +83,38 @@ class TrustedNodes(
         return (0 until MAX_SLOTS).firstOrNull { it !in used } ?: error("no free slot for a trusted node")
     }
 
-    /** Takes each new join request that the sign-in wrote for an open invite. */
-    suspend fun takeRequests(cfg: AppConfig) {
-        for ((id, request) in Joins.requests(cfg.signInDir)) {
+    /**
+     * Takes each new join request that the sign-in wrote for an open invite. A request with the
+     * check code that the setup over SSH read on the machine is accepted at once: the owner set
+     * that machine up.
+     */
+    suspend fun takeRequests(ctx: Context) {
+        for ((id, request) in Joins.requests(ctx.cfg.signInDir)) {
             val current = state.trusted(id) ?: continue
             val open = current.invite?.tokenHash == request.tokenHash && current.keys == null
-            if (!open || current.request == request || current.declined == request.keys) continue
-            state.updateTrusted(id) { it?.copy(request = request) }
+            if (!open || current.declined == request.keys) continue
+            val fresh = current.request != request
+            if (fresh) state.updateTrusted(id) { it?.copy(request = request) }
             val code = CheckCode.of(request.keys)
-            log.change(DOMAIN, "a machine at ${request.from} asks to join. Its check code: $code", id)
+            // The request can arrive before the setup read the code, so a known request counts too.
+            when {
+                current.setupCode == code && ctx.homelabKey != null -> accept(ctx, id)
+                fresh -> log.change(DOMAIN, "a machine at ${request.from} asks to join. Its check code: $code", id)
+            }
         }
+    }
+
+    /** Keeps the check code that the setup over SSH read on the machine of [id], or why the setup failed. */
+    suspend fun setupDone(id: String, code: String?, error: String?) {
+        state.updateTrusted(id) { it?.copy(setupCode = code, setupError = error, setupAt = now()) }
     }
 
     /** Accepts the machine that asked to join as [id]. The node gets its place on the networks at once. */
     suspend fun accept(ctx: Context, id: String): String {
         val request = checkNotNull(state.trusted(id)?.request) { "no machine asks to join as $id" }
         checkNotNull(ctx.homelabKey) { "the mesh agent of the homelab has no key for the tunnel yet. Try again in a moment." }
-        state.updateTrusted(id) {
-            it?.copy(keys = request.keys, request = null, invite = null, joinedAt = now(), declined = null)
+        state.updateTrusted(id) { node ->
+            node?.copy(keys = request.keys, request = null, invite = null, joinedAt = now(), declined = null, setupCode = null)
         }
         publish(ctx)
         log.change(DOMAIN, "accepted the machine at ${request.from} as a trusted node", id)

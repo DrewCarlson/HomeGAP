@@ -85,6 +85,12 @@ class FakeControllerApi(
     override suspend fun pause(scope: PauseScope, id: String?, paused: Boolean) = ok("pause ${scope.wire} $id $paused")
     override suspend fun addNode(node: NodeConfigDto) = ok("add ${node.id} ${node.host} ${node.sshKeyFile}")
     override suspend fun removeNode(id: String) = ok("remove $id")
+    override suspend fun inviteTrusted(id: String): TrustedInviteResponse {
+        calls += "invite-trusted $id"
+        return TrustedInviteResponse("invited", "curl -fsSL https://vpn-join.x/token/install.sh | sh", NOW, "No node can read it.")
+    }
+    override suspend fun trustedAction(id: String, action: String) = ok("trusted $id $action")
+    override suspend fun removeTrusted(id: String) = ok("remove-trusted $id")
     override suspend fun decommission(id: String, confirm: String, force: Boolean) = ok("decommission $id $confirm${if (force) " force" else ""}")
     override suspend fun speedLink() = SpeedTestLinkDto("http://speedtest.x/", mapOf("a1" to "https://speedtest-a1.x/#t=1"), NOW)
     override suspend fun runTunnelTest(node: String, streams: Int): SpeedTestResultDto {

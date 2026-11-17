@@ -297,7 +297,9 @@ object TrustedStack {
         |        *) fail "the request names another repository for $name: the update stops" ;;
         |      esac ;;
         |    $$HOMEGAP_REVISION)
-        |      printf '%s' "$value" | grep -Eq '^[A-Za-z0-9_.-]{0,64}$' || fail "the request has a revision that is not valid" ;;
+        |      # An empty revision is valid: the image has a tag that does not move.
+        |      case "$value" in *[!A-Za-z0-9_.-]*) fail "the request has a revision that is not valid" ;; esac
+        |      [ "${#value}" -le 64 ] || fail "the request has a revision that is too long" ;;
         |    "") continue ;;
         |    *) fail "the request has the unknown name $name: the update stops" ;;
         |  esac

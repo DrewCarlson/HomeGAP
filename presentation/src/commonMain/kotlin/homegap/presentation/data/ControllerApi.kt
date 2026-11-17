@@ -50,6 +50,13 @@ interface ControllerApi {
     suspend fun pause(scope: PauseScope, id: String?, paused: Boolean): ActionResponse
     suspend fun addNode(node: NodeConfigDto): ActionResponse
     suspend fun removeNode(id: String): ActionResponse
+
+    /** Makes an invite for the trusted node [id]. A node that the config does not have goes into it first. */
+    suspend fun inviteTrusted(id: String): TrustedInviteResponse
+
+    /** Answers the machine that asks to join as [id] ([action] is `accept` or `decline`). */
+    suspend fun trustedAction(id: String, action: String): ActionResponse
+    suspend fun removeTrusted(id: String): ActionResponse
     suspend fun decommission(id: String, confirm: String, force: Boolean = false): ActionResponse
     suspend fun speedLink(): SpeedTestLinkDto
     suspend fun runTunnelTest(node: String, streams: Int): SpeedTestResultDto

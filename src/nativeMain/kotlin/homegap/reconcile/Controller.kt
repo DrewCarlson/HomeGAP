@@ -60,6 +60,7 @@ import homegap.state.ControllerState
 import homegap.state.NodeState
 import homegap.state.StateStore
 import homegap.trust.TrustedNodes
+import homegap.trust.TrustedSetup
 import homegap.trust.TrustedStack
 import io.ktor.client.*
 import kotlinx.coroutines.*
@@ -357,7 +358,24 @@ class Controller(
     }
 
     /** Takes the join requests that the sign-in wrote. */
-    suspend fun takeJoinRequests() = onLoop { trusted.takeRequests(config) }
+    suspend fun takeJoinRequests() = onLoop {
+        trusted.takeRequests(trustContext(config))
+        trigger("trusted")
+    }
+
+    private val trustedSetup by lazy { TrustedSetup(trusted, state, ssh, log) }
+
+    /** Starts the setup over SSH of a trusted node that needs it, outside the pass. */
+    private fun setUpTrusted(cfg: AppConfig) {
+        val scope = jobScope ?: return
+        val node = trustedSetup.due(cfg.trustedNodes) ?: return
+        val address = TrustedNodes.joinAddress(cfg, desired) ?: return
+        log.info("trusted", "setting the machine up over SSH", node.id)
+        scope.launch {
+            trustedSetup.run(trustContext(cfg), node, address)
+            revision.value++
+        }
+    }
 
     @Volatile private var meshStatus: MeshStatusDto? = null
     private val nodeCert by lazy {
@@ -846,6 +864,7 @@ class Controller(
             } else {
                 // A discovery replaces the forwards. The trusted nodes come from the state, in each pass.
                 if (discoveryOk) trustedNames = CertNames.trusted(effective)
+                if (discoveryOk && !pauses.global) setUpTrusted(cfg)
                 trustTls = runDomain("certificates", "trusted") { trustedTls(ctx) } ?: trustTls
                 runDomain("trusted", null) { trusted.plan(trustContext(cfg)) }?.let {
                     meshForwards = meshForwards.copy(trust = it)

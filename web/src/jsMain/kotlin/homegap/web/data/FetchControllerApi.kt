@@ -104,6 +104,13 @@ class FetchControllerApi(
 
     override suspend fun addNode(node: NodeConfigDto): ActionResponse =
         http.post("/api/nodes") { setBody(node) }.body()
+    override suspend fun inviteTrusted(id: String): TrustedInviteResponse = http.post("/api/trusted/$id/invite").body()
+
+    override suspend fun trustedAction(id: String, action: String): ActionResponse =
+        http.post("/api/trusted/$id/$action").body()
+
+    override suspend fun removeTrusted(id: String): ActionResponse = http.delete("/api/trusted/$id").body()
+
     override suspend fun removeNode(id: String): ActionResponse =
         http.delete("/api/nodes/$id").body()
 

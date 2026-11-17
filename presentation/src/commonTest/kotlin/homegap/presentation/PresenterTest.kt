@@ -2,6 +2,9 @@ package homegap.presentation
 
 import homegap.presentation.data.AlwaysVisible
 import homegap.api.AccessDeviceDto
+import homegap.api.TrustedCertificateDto
+import homegap.api.TrustedJoinRequestDto
+import homegap.api.TrustedNodeDto
 import homegap.api.AccessOverviewDto
 import homegap.api.AccessRoleDto
 import homegap.api.AccessUserDto
@@ -30,6 +33,7 @@ import homegap.presentation.addnode.*
 import homegap.presentation.nodes.NodesScreenModel
 import homegap.presentation.nodes.NodesScreenPresenter
 import homegap.presentation.nodes.NodesScreenProps
+import homegap.presentation.nodes.TrustedNodeActions
 import homegap.presentation.overview.OverviewScreenModel
 import homegap.presentation.overview.OverviewScreenPresenter
 import homegap.presentation.overview.OverviewScreenProps
@@ -65,7 +69,7 @@ class PresenterTest {
         val terminals = homegap.presentation.terminal.TerminalSessions(api, actions, confirmations, preferences, scope)
         val nodeActions = NodeActions(api, actions, confirmations, pausedGuard, relocation, terminals)
         val serviceActions = ServiceActions(api, actions, confirmations)
-        val nodes = NodesScreenPresenter(nodeActions)
+        val nodes = NodesScreenPresenter(nodeActions, TrustedNodeActions(api, actions, confirmations))
         val speedTest = SpeedTestScreenPresenter(api, session, actions, FakeTimeFormatter, scope)
         val activity = ActivityScreenPresenter(session, api, FakeTimeFormatter)
         val addNode = AddNodeScreenPresenter(api, session, AddNodeWizardStore(preferences), actions, scope)
@@ -160,6 +164,65 @@ class PresenterTest {
         g.nodeActions.togglePause(id = "a1", paused = true)
         testScheduler.runCurrent()
         assertEquals(2, g.api.calls.size)
+    }
+
+    @Test
+    fun theOwnerInvitesAMachineAndAcceptsItWithTheCheckCode() = runTest {
+        val g = graph
+        val empty = present(g.nodes, NodesScreenProps(snapshot(nodes = listOf(node("a1"))), NOW))
+        assertTrue(empty.value.trusted.rows.isEmpty())
+        assertFalse(empty.value.trusted.add.enabled)
+        empty.value.trusted.onNewId("guard")
+        val named = empty.first { it.trusted.add.enabled }
+        named.trusted.add.onClick!!()
+        val invited = empty.first { it.trusted.invite != null }.trusted.invite!!
+        assertEquals("guard", invited.node)
+        assertTrue(invited.command.endsWith("| sh"))
+        assertContains(g.api.calls, "invite-trusted guard")
+
+        val request = TrustedJoinRequestDto(at = NOW - 60_000, from = "203.0.113.50", checkCode = "acid acorn actor agent alarm album")
+        val asked = snapshot(nodes = listOf(node("a1"))).copy(trustedNodes = listOf(TrustedNodeDto("guard", "asked", request = request)))
+        val panel = present(g.nodes, NodesScreenProps(asked, NOW)).value.trusted
+        // The config has its one trusted node, so the field for a new one is gone.
+        assertNull(panel.newId)
+        val row = panel.rows.single()
+        assertEquals("a machine asks to join", row.status)
+        assertEquals(request.checkCode, row.checkCode)
+        assertEquals(listOf("Accept", "Decline", "Remove"), row.actions.map { it.label })
+
+        row.actions.first().onClick!!()
+        val question = assertNotNull(g.confirmations.pending.value).model
+        assertTrue(question.consequences.any { request.checkCode in it })
+        assertFalse(g.api.calls.contains("trusted guard accept"), "nothing happens before the owner confirms")
+        g.confirmations.resolve(true)
+        testScheduler.runCurrent()
+        assertContains(g.api.calls, "trusted guard accept")
+    }
+
+    @Test
+    fun aTrustedNodeThatJoinedShowsItsCarrierAndItsCertificate() = runTest {
+        val g = graph
+        val joined = TrustedNodeDto(
+            id = "guard",
+            state = "joined",
+            meshAddress = "10.77.0.2",
+            reachedAt = NOW,
+            reachable = true,
+            via = "a1",
+            certificate = TrustedCertificateDto("issued", listOf("*.x"), installed = true),
+        )
+        val status = snapshot(nodes = listOf(node("a1"))).copy(trustedNodes = listOf(joined))
+        val row = present(g.nodes, NodesScreenProps(status, NOW)).value.trusted.rows.single()
+        assertEquals("answers", row.status)
+        assertEquals(Health.OK, row.health)
+        assertEquals("10.77.0.2 · through a1", row.detail)
+        assertEquals("installed", row.certificate)
+        assertEquals(listOf("Remove"), row.actions.map { it.label })
+
+        val away = status.copy(trustedNodes = listOf(joined.copy(reachable = false, reachedAt = NOW - 120_000)))
+        val silent = present(g.nodes, NodesScreenProps(away, NOW)).value.trusted.rows.single()
+        assertEquals("no answer", silent.status)
+        assertEquals(Health.DEGRADED, silent.health)
     }
 
     @Test

@@ -96,6 +96,11 @@ data class TrustedNodeState(
     val declined: Trust.Keys? = null,
     /** Where the node is on the networks, with the signature of the homelab, for its join. */
     val network: String? = null,
+    /** The check code that the setup over SSH read on the machine. A request with this code needs no owner. */
+    val setupCode: String? = null,
+    /** Why the last setup over SSH failed, and its time (epoch ms). */
+    val setupError: String? = null,
+    val setupAt: Long? = null,
 )
 
 @Serializable
