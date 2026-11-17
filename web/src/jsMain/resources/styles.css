@@ -1054,8 +1054,11 @@ a.path-names:hover { color: var(--ink); text-decoration: underline; }
 
 /* ---------------------------------------------------------------- activity */
 .select { height: 38px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); color: var(--ink); font: 13px var(--sans); }
-.log-list { list-style: none; margin: 0; padding: 0; }
-.log-entry { display: grid; grid-template-columns: 56px 82px 100px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 8px 16px; border-bottom: 1px solid var(--rule); color: var(--ink); font-size: 13px; }
+/* One grid for the list, so the time column is as wide as the longest time (an older entry has its day too). */
+.log-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content 82px 100px minmax(0, 1fr); column-gap: 12px; }
+.log-list > li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.log-list > li.figure-note { display: block; }
+.log-entry { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; padding: 8px 16px; border-bottom: 1px solid var(--rule); color: var(--ink); font-size: 13px; }
 .log-entry:hover { background: #10154A; color: var(--ink); }
 .log-time { font-size: 12px; color: var(--ink-faint); white-space: nowrap; }
 .log-level { font: 11px var(--mono); letter-spacing: .02em; }
@@ -1210,6 +1213,7 @@ a.path-names:hover { color: var(--ink); text-decoration: underline; }
   .record-set-head { grid-template-columns: 16px minmax(0, 1fr); }
   .record-set-head > span:nth-child(n+3) { grid-column: 2; }
   .record-members { padding-left: 16px; }
+  .log-list, .log-list > li { display: block; }
   .log-entry { grid-template-columns: max-content minmax(0, 1fr); column-gap: 10px; }
   .device-grid { grid-template-columns: 1fr; }
   .person { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 10px; padding-bottom: 10px; }
