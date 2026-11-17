@@ -32,7 +32,7 @@ A firewall at the provider level must open the same ports.
 | 8091/tcp | The mesh address of the node, with `vpn.exit_nodes.nodes: true` | The agent takes the devices of its exit from the homelab. The firewall accepts only the mesh address of the homelab. |
 | 8092/tcp | The mesh address of the node, with `vpn.exit_nodes.nodes: true` and `sign_in.url` | The sign-in of the node for an outage of the homelab. The firewall accepts only a Docker network of the node, where its Traefik is. |
 | `vpn.exit_port + 1`/udp | The exit address of the node, inside the VPN | The liveness probe of a device. |
-| 8090/tcp | The `homegap-maintenance` container | The maintenance page. The container publishes no port, so only the Traefik of the node reaches it. |
+| 8090/tcp | The `homegap-maintenance` container | The maintenance page. The container publishes no port, so only the Traefik on the node reaches it. |
 | `127.0.0.1:8082` | The `traefik` container | The metrics of Traefik. The orchestrator reads them through SSH. |
 
 `ufw` opens no port on the mesh interface.
@@ -61,7 +61,7 @@ The homelab has no inbound ports from the internet. The mesh agent dials each no
 | 8090/tcp | The `homegap-sign-in` container | The sign-in. Each node sends the name of `sign_in.url` to it over the mesh. |
 | From `node_stack.mesh_port_base` (default 40000) | The mesh address of the homelab | One port for each service that a node reaches by name. The mesh namespace forwards it to the container. No node publishes these ports. |
 | The public ports of raw services | The mesh address of the homelab | The mesh namespace forwards each port to its container. |
-| `vpn.port`/udp (default 51830) | The mesh address of the homelab | The WireGuard peer of the VPN. It accepts packets only from the mesh. |
+| `vpn.port`/udp (default 51830) | The mesh address of the homelab | The VPN WireGuard peer. It accepts packets only from the mesh. |
 | `vpn.port + 1`/udp | The VPN address of the homelab, inside the VPN | The liveness probe of a device. |
 | 2375/tcp | The `docker-proxy` container | The read-only Docker API. Only the orchestrator reaches it. |
 | 8080 on your Traefik | Your front door container | The Traefik API, with `api.insecure: true`, for `homegap.private_middleware`. Do not publish it. |

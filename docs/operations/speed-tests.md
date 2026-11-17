@@ -42,7 +42,7 @@ The **Speed test** page has two tests. Each test measures ping, jitter, download
 
 ### Homelab to node
 
-The orchestrator runs `curl` on the node over SSH. `curl` connects to port 443 of the node, with the speed test name of the node. Thus the traffic takes the production path: the Traefik of the node, the mesh, the Traefik of the homelab and the speed test origin.
+The orchestrator runs `curl` on the node over SSH. `curl` connects to port 443 of the node, with the speed test name of the node. Thus the traffic takes the production path: the Traefik on the node, the mesh, the homelab Traefik and the speed test origin.
 
 The test uses `speedtest.streams` parallel streams, and the rates are the sum. One stream shows what a single connection gets over the distance. Several streams show the capacity of the mesh link. In the results, "Up" is the direction from the homelab to the node. This is the direction of a download by a viewer.
 

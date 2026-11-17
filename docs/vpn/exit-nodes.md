@@ -1,6 +1,6 @@
 # Exits and tunnel DNS
 
-With an exit, a device sends all its traffic through HomeGAP, and the traffic leaves for the internet at a node or at your homelab. With tunnel DNS, a device sends its DNS lookups through the tunnel. This page tells you how to enable them and how they work.
+With an exit, a VPN device sends all its internet traffic through a node or through your homelab. With tunnel DNS, a device sends its DNS lookups through the tunnel. This page tells you how to enable them and how they work.
 
 ## Enable the exits
 

@@ -4,7 +4,7 @@ This page tells you which parts of the traffic path set the throughput, and what
 
 ## The path of a request
 
-A web request crosses two TCP connections. The first one is from the viewer to the Traefik of the node. The second one is from that Traefik to the container on the homelab, over the WireGuard mesh. The mesh namespace of the homelab forwards the packets of the second connection. It does not end the connection.
+A web request crosses two TCP connections. The first one is from the viewer to the Traefik on the node. The second one is from that Traefik to the container on the homelab, over the WireGuard mesh. The mesh namespace of the homelab forwards the packets of the second connection. It does not end the connection.
 
 A raw TCP or UDP port has no second connection. The kernel of the node forwards its packets over the mesh. A port with the PROXY protocol goes through the agent of the node.
 
@@ -48,7 +48,7 @@ Set `node_stack.tcp_tuning: false`. HomeGAP then removes the file from the node 
 
 The traffic of a VPN device always goes through a node. The device sends its WireGuard packets to a node on `vpn.port`, and the node forwards them to the homelab over the mesh. There is no direct path from a device to the homelab. Thus the rate of a device has two limits: the path from the device to the node, and the path from the node to the homelab.
 
-With "Exit via `<node>`", the traffic leaves for the internet from that node and does not go to the homelab. See [Exits and tunnel DNS](../vpn/exit-nodes.md).
+With "Exit via `<node>`", the traffic goes to the internet from that node and does not go to the homelab. See [Exits and tunnel DNS](../vpn/exit-nodes.md).
 
 ## Measure the result
 

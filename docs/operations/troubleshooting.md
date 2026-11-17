@@ -52,7 +52,7 @@ The page also shows the certificate that the node has and what the node serves f
 | Service | Container |
 | --- | --- |
 | `traefik` | Traefik. |
-| `homegap-agent` | The agent of HomeGAP on the node. |
+| `homegap-agent` | The HomeGAP agent on the node. |
 | `maintenance` | The maintenance page. |
 | `crowdsec` | CrowdSec, with `node_stack.crowdsec`. |
 

@@ -113,7 +113,7 @@ For the ports, see [Prepare the servers](servers.md#the-firewall-on-the-node).
 
     Use a stable address range. Or open SSH to anywhere and disable password login.
 
-    To recover, log in through the web console of your provider. Run `ufw allow <ssh port>/tcp`. Then update `ssh_allow_from` in the config, and click **Re-provision** for the node. Provisioning replaces the rules of HomeGAP. It does not remove your rule, so delete that rule with `ufw delete allow <ssh port>/tcp`.
+    To recover, log in through the web console of your provider. Run `ufw allow <ssh port>/tcp`. Then update `ssh_allow_from` in the config, and click **Re-provision** for the node. Provisioning replaces the HomeGAP rules. It does not remove your rule, so delete that rule with `ufw delete allow <ssh port>/tcp`.
 
 <!-- SCREENSHOT: docs/img/add-node/05-firewall.png | the Firewall step with the list of rules -->
 

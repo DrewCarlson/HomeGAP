@@ -7,7 +7,7 @@ This page gives the model of the system: the parts, the path of a request, the V
 | Part | What runs there |
 | --- | --- |
 | Homelab | Docker, the homelab Traefik (the **front door**), your services and the HomeGAP stack. |
-| Nodes | Traefik (ports 80 and 443), the maintenance page (`homegap-maintenance`) and the agent of HomeGAP (`homegap-agent`). With `node_stack.crowdsec`, also CrowdSec. |
+| Nodes | Traefik (ports 80 and 443), the maintenance page (`homegap-maintenance`) and the HomeGAP agent (`homegap-agent`). With `node_stack.crowdsec`, also CrowdSec. |
 | Bunny DNS | The DNS zone for your domain, with geo routing and health monitors. |
 
 The HomeGAP stack on the homelab has these containers:
@@ -17,7 +17,7 @@ The HomeGAP stack on the homelab has these containers:
 | `orchestrator` | The control plane (`homegap run`). It reads the labels and the config, and it writes the nodes, the mesh and the DNS records. |
 | `homegap-mesh` | A small container that holds the network namespace of the mesh. |
 | `homegap-mesh-agent` | Keeps the WireGuard interface, the forwards to your containers and the home end of the VPN in that namespace. |
-| `homegap-sign-in` | The public sign-in for the apps of the VPN. |
+| `homegap-sign-in` | The public sign-in for the VPN apps. |
 | `docker-proxy` | A read-only filter on the Docker socket. The orchestrator reads containers and events through it. |
 
 The **mesh** is a private WireGuard network (`hg-mesh`) between the homelab and each node. It is always on. Every route from a node to the homelab goes over it. The homelab has no inbound ports: it dials out to each node, so it works behind NAT. For the addresses and the keys, see [The mesh](../reference/mesh.md).
@@ -28,7 +28,7 @@ This is the default path: the front door in `passthrough` mode.
 
 1. A viewer resolves a name. Bunny DNS answers with the nearest healthy node.
 2. The viewer connects to that node on port 443.
-3. The Traefik of the node reads the TLS server name. It matches the root domain or any single label under the domain.
+3. The Traefik on the node reads the TLS server name. It matches the root domain or any name one level below the domain.
 4. Traefik sends the stream, still encrypted, to the mesh address of the homelab.
 5. The mesh namespace of the homelab forwards the stream to the homelab Traefik.
 6. The homelab Traefik ends TLS and routes the request to the service.
@@ -43,9 +43,9 @@ The orchestrator never carries traffic. It talks to the nodes over SSH, to the m
 
 HomeGAP has its own sign-in for the Pangolin apps and the `olm` client. The address of the sign-in is `sign_in.url`, and each node serves it. A user signs in with a HomeGAP password or through an OpenID Connect provider.
 
-A device of the VPN connects to a node, and the node forwards it to the homelab. Private services get names that only the devices of the VPN resolve and reach. The roles of the user decide which private services a device can reach. HomeGAP denies everything else.
+A VPN device connects to a node, and the node forwards it to the homelab. Private services get names that only VPN devices resolve and reach. The roles of the user decide which private services a device can reach. HomeGAP denies everything else.
 
-A device can also select an exit. Then all its traffic leaves for the internet from a node or from the homelab. See [Sign-in and VPN](../vpn/index.md).
+A VPN device can also select an exit. Then all its internet traffic goes through a node or through the homelab. See [Sign-in and VPN](../vpn/index.md).
 
 ## Reconciliation
 
@@ -58,7 +58,7 @@ The work has independent domains. A failure in one domain does not stop the othe
 | Discovery | Reads the `homegap.*` labels from Docker, through the `docker-proxy` container. |
 | Nodes | Uses SSH to change a bare Ubuntu VPS into a node: Docker, `ufw`, the stack and a final check. A drift check at an interval (default `5m`) finds changes from outside HomeGAP. |
 | Mesh | Gives each node a permanent slot and a mesh address. Keeps the WireGuard peers of the homelab and of each node. |
-| Routes | Writes the routes of the Traefik of each node, and the forwards of raw ports. Traefik loads the routes without a restart. |
+| Routes | Writes the Traefik routes of each node, and the forwards of raw ports. Traefik loads the routes without a restart. |
 | DNS | Keeps the Bunny geo record sets for the root, the wildcard and each dedicated hostname. Also keeps a plain record for the management name of each node, `node-<id>.<domain>`. |
 
 A **pass** is one run of the reconcile loop. Passes start in three ways:
@@ -73,7 +73,7 @@ Each geo record has a Bunny monitor (`bunny.monitor`, default `http`). Bunny sen
 
 Bunny removes the offline members from a record set. Viewers then resolve to the next-nearest node. The records have a TTL of 60 seconds (`bunny.ttl`), so a failover also waits for the caches of the resolvers.
 
-When the homelab is down, a node serves the maintenance page for the names for which the node ends TLS. The node checks the homelab every 2 seconds. After three failed checks in a row, it answers with the page and HTTP status 503. For a passthrough name, the node closes the connection at once, because it holds no certificate for the name.
+When the homelab is down, a node serves the maintenance page for each name that it terminates. The node checks the homelab every 2 seconds. After three failed checks in a row, it answers with the page and HTTP status 503. For a passthrough name, the node closes the connection at once, because it holds no certificate for the name.
 
 When the homelab is down, a node also signs devices in for the exits only. The exits through a node continue to work. The private services of the homelab do not.
 

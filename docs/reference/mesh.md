@@ -83,7 +83,7 @@ The firewall of the node (`ufw`) opens `mesh.port`/udp to each address. WireGuar
 
 HomeGAP keeps its own chains before the chains of `ufw` and of Docker:
 
-- `HG-RAW`, `HG-RAW-FWD` and `HG-RAW-NAT` forward the raw ports of your services, and the port of the VPN, to the homelab over the mesh. The homelab sees the mesh address of the node as the source.
+- `HG-RAW`, `HG-RAW-FWD` and `HG-RAW-NAT` forward the raw ports of your services, and the VPN port, to the homelab over the mesh. The homelab sees the mesh address of the node as the source.
 - `HG-RAW-IN` accepts the PROXY protocol ports that the agent of the node serves.
 - `HG-EXIT-IN`, `HG-EXIT-FWD` and `HG-EXIT-NAT` are the firewall of the exit of the node.
 
@@ -92,7 +92,7 @@ The agent of the node listens on two ports of its mesh address:
 | Port | Use | Source that the firewall accepts |
 | --- | --- | --- |
 | `8091`/tcp | The device list from the homelab. | The mesh address of the homelab only. |
-| `8092`/tcp | The sign-in of the node, for the time that the homelab is down. | The Docker networks of the node only, where the Traefik of the node is. |
+| `8092`/tcp | The sign-in of the node, for the time that the homelab is down. | The Docker networks of the node only, where the Traefik on the node is. |
 
 ### On the homelab
 

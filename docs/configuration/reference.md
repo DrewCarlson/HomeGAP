@@ -15,9 +15,9 @@ This page lists every key of the config file, with its type and its default. A k
 | `node_stack` | object | See below. | What each node runs. |
 | `acme` | object | See below. | The certificate that HomeGAP orders and sends to the nodes. |
 | `mesh` | object | See below. | The private WireGuard mesh between the homelab and each node. It is always on. |
-| `sign_in` | object | See below. | The sign-in of HomeGAP for the apps. |
+| `sign_in` | object | See below. | The sign-in for the VPN apps. |
 | `vpn` | object | See below. | The VPN of the devices that sign in. |
-| `agent` | object | See below. | The agent of HomeGAP on each node. |
+| `agent` | object | See below. | The HomeGAP agent on each node. |
 | `nodes` | list | `[]` | The nodes. |
 | `dashboard` | object | See below. | The dashboard. |
 | `speedtest` | object | See below. | The speed tests. |
@@ -181,7 +181,7 @@ If a node has a `region` but no `location`, HomeGAP uses a rough center of the r
 | `allow_config_edits` | boolean | `true` | Lets the dashboard add and remove nodes, and set the location of a node and of the homelab. Each of these changes writes the config file again. |
 | `terminal` | boolean | `true` | Lets the dashboard open a shell on a node. |
 | `hostname` | string | None. | The first label of the name of the dashboard at your Traefik, `<hostname>.<domain>`. Without it, there is no route. |
-| `access` | string | `private` | Who reaches `hostname`: `private` (devices of the VPN only) or `public`. |
+| `access` | string | `private` | Who reaches `hostname`: `private` (VPN devices only) or `public`. |
 | `sso.middleware` | string | None. Necessary with `sso`. | A forward-auth middleware of your Traefik, with its provider, for example `authelia@docker`. A user who signs in there needs no token. It needs `hostname`. |
 | `sso.user_header` | string | `Remote-User` | The header with the name of the user. |
 | `sso.groups_header` | string | `Remote-Groups` | The header with the groups of the user, with commas between them. |
@@ -201,7 +201,7 @@ The `sso` object is optional. If neither `auth_token_env` nor `auth_token_file` 
 | `phase_seconds` | integer | `8` | The duration of each download and upload phase, from 2 to 30. |
 | `link_budget_gb` | integer | `20` | The data that one device link can send and receive in total, in GiB, from 1 to 1000. |
 | `streams` | integer | `4` | The number of parallel TCP streams for a test between the homelab and a node, from 1 to 16. |
-| `vpn_access` | boolean | `false` | With `true`, a device of the VPN opens the test page with no link from the dashboard. The front door needs `homegap.private_network`. |
+| `vpn_access` | boolean | `false` | With `true`, a VPN device opens the test page with no link from the dashboard. The front door needs `homegap.private_network`. |
 
 See [Speed tests](../operations/speed-tests.md).
 
@@ -220,7 +220,7 @@ The listener of `speedtest.bind` serves the status page. See [Status page](../op
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `location` | object | None. | `{ latitude, longitude, name }`: the location of the homelab, for the maps. The public status page shows only its region. |
-| `ssh.enabled` | boolean | `false` | Publishes the SSH server of the homelab host as a private service, for devices of the VPN only. See [Private services](../services/private.md). |
+| `ssh.enabled` | boolean | `false` | Publishes the SSH server of the homelab host as a private service, for VPN devices only. See [Private services](../services/private.md). |
 | `ssh.hostname` | string | `ssh` | The first label of the name, `<hostname>.<domain>`. A single lowercase label. |
 | `ssh.port` | integer | `22` | The port of the SSH server of the host. |
 | `ssh.roles` | list | `[]` | The roles that can reach the host. `Admin` always can. |
@@ -244,7 +244,7 @@ The listener of `speedtest.bind` serves the status page. See [Status page](../op
 | `HOMEGAP_MESH_DIR` | `/mesh` | The directory that the orchestrator and the mesh agent share. |
 | `HOMEGAP_IDENTITY_DIR` | `/identity` | The directory of the signed directory of users. The orchestrator writes it and the sign-in reads it. |
 | `HOMEGAP_SIGN_IN_DIR` | `/sign-in` | The directory of the sign-in. The orchestrator reads the public key of the sign-in there. |
-| `HOMEGAP_VPN_DIR` | `/vpn` | The directory that the sign-in and the mesh agent share for the devices of the VPN. |
+| `HOMEGAP_VPN_DIR` | `/vpn` | The directory that the sign-in and the mesh agent share for VPN devices. |
 | `HOMEGAP_DEBUG` | None. | If set, prints stack traces on fatal errors. |
 | `HOMEGAP_DOCS_DIR` | `/usr/share/homegap/docs` | The directory where the dashboard finds these docs. |
 | `HOMEGAP_STACK_FILES` | `/usr/share/homegap/deploy` | The directory where `homegap init` finds the files of the homelab stack. |

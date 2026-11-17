@@ -103,7 +103,7 @@ For each variable of `.env`, the image tags, the content of `data/` and the serv
       homegap.tls: "passthrough"
     ```
     If the HTTPS entrypoint of Traefik does not listen on 443 inside its container, also add `homegap.port: "<that port>"`.
-12. Add the HTTP provider of HomeGAP to the static configuration of your homelab Traefik:
+12. Add the HomeGAP HTTP provider to the static configuration of your homelab Traefik:
     ```yaml
     providers:
       http:
@@ -146,7 +146,7 @@ The stack publishes the dashboard only on the loopback address of the homelab, a
     ```
 2. Open `http://localhost:8088` in your browser. The dashboard asks for the token: your `HOMEGAP_DASHBOARD_TOKEN`, or the token that HomeGAP created.
 
-For the long term, give the dashboard a name at your Traefik, for the devices of the VPN only. See [The dashboard](../operations/dashboard.md).
+For the long term, give the dashboard a name at your Traefik, for VPN devices only. See [The dashboard](../operations/dashboard.md).
 
 ## Disable dry run
 

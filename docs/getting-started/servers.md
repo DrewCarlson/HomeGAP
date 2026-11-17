@@ -23,7 +23,7 @@ By default, HomeGAP manages `ufw` on each node (`nodes[].firewall`, default `tru
 HomeGAP opens three more groups of ports with its own rules, which come before the rules of `ufw`:
 
 - The public ports of raw TCP and UDP services, as their labels set them.
-- `vpn.port`/udp (default 51830), for the devices of the VPN.
+- `vpn.port`/udp (default 51830), for VPN devices.
 - `vpn.exit_port`/udp (default 51840), on a node that is an exit.
 
 A firewall at the provider level (for example a security group) is outside the control of HomeGAP. It must also open the same ports. For the full list, see [Ports](../reference/ports.md).

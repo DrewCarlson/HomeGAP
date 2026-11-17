@@ -4,7 +4,7 @@ The dashboard uses an HTTP API on the orchestrator. You can use the same API fro
 
 ## Basics
 
-The base URL is `http://<dashboard.bind>`. Every `/api/*` route needs the header `Authorization: Bearer <token>`, with two exceptions. `/api/terminal/ws` uses a ticket. The Traefik of the homelab can read `GET /api/traefik/homelab` from the front door container without a token. The token comes from `dashboard.auth_token_env` or `dashboard.auth_token_file`. Without them, HomeGAP creates a token. See [The dashboard](../operations/dashboard.md).
+The base URL is `http://<dashboard.bind>`. Every `/api/*` route needs the header `Authorization: Bearer <token>`, with two exceptions. `/api/terminal/ws` uses a ticket. The homelab Traefik can read `GET /api/traefik/homelab` from the front door container without a token. The token comes from `dashboard.auth_token_env` or `dashboard.auth_token_file`. Without them, HomeGAP creates a token. See [The dashboard](../operations/dashboard.md).
 
 With `dashboard.sso`, a request that the front door forwards for the name of the dashboard needs no token. The headers of the sign-in service give the user and the groups. A user in a read-only group can send only `GET` requests.
 

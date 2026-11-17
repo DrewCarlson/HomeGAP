@@ -1,6 +1,6 @@
 # Code style
 
-This page gives the rules for the Kotlin code of the orchestrator in `src/`. The aim is code that a person can read from top to bottom and understand. `MeshReconciler.kt` is the reference example.
+This page gives the rules for the Kotlin code of the orchestrator in `src/`. The aim is code that a person can read from top to bottom and understand.
 
 The dashboard code in `web/` and `presentation/` follows the same rules.
 

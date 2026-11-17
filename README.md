@@ -21,14 +21,14 @@ Publish homelab services worldwide through your own regional edge nodes. No inbo
 ---
 
 HomeGAP is a self-hosted alternative to Cloudflare Tunnels and WARP. Your homelab is the only
-origin, and nothing at home accepts inbound connections. Regional VPS nodes take each viewer's
-connection near the viewer and send it home through a private WireGuard mesh that the homelab
-dials out.
+origin, and nothing at home accepts inbound connections. Regional VPS nodes accept each viewer's
+connection near the viewer and send it home through a private WireGuard mesh. The homelab makes
+each mesh connection itself, so it works behind NAT.
 
 One orchestrator container on the homelab controls the system from Docker labels:
 
 - **Regional nodes** are Ubuntu VPS servers from any provider, in any location. Each node runs
-  [Traefik](https://traefik.io/), a maintenance page and the agent of HomeGAP.
+  [Traefik](https://traefik.io/), a maintenance page and the HomeGAP agent.
 - **[Bunny DNS](https://bunny.net/dns/)** sends each viewer to the nearest healthy node. Health
   checks remove a node that fails.
 - **The orchestrator** reads the labels and writes the routes of every node, the mesh between
@@ -41,38 +41,31 @@ One orchestrator container on the homelab controls the system from Docker labels
 
 ## Features
 
-- **The origin stays hidden.** The homelab has no open ports. The homelab dials out to each node.
+- **The origin stays hidden.** The homelab has no open ports. It dials out to each node.
 - **End-to-end TLS by default.** Nodes route by the TLS server name and never see plaintext. One
   label moves TLS termination to the nodes.
   ([Traffic paths](https://drewcarlson.github.io/HomeGAP/latest/services/traffic-paths/))
-- **HTTP(S), raw TCP and UDP**, and private services that only the devices of the VPN can reach.
+- **HTTP(S), raw TCP and UDP**, and private services that only VPN devices can reach.
   ([Services](https://drewcarlson.github.io/HomeGAP/latest/services/))
 - **Geo routing with failover.** Each viewer reaches the nearest healthy node.
   ([DNS routing and health checks](https://drewcarlson.github.io/HomeGAP/latest/configuration/dns/))
-- **A VPN with its own sign-in.** The Pangolin apps and `olm` connect to the sign-in of HomeGAP,
-  with a HomeGAP password or an OpenID Connect provider such as Authelia. Roles decide which
-  private services a device can reach. A device can leave for the internet through a node or
-  through the homelab.
+- **A built-in VPN.** Sign in from the Pangolin apps to reach your private services from any
+  network.
   ([Sign-in and VPN](https://drewcarlson.github.io/HomeGAP/latest/vpn/))
-- **Exits that work when the homelab is down.** A node signs devices in for the exits, and the
-  exits through a node continue to work.
+- **VPN exit nodes.** A VPN device can send all its internet traffic through a node or through
+  the homelab.
   ([Exits and tunnel DNS](https://drewcarlson.github.io/HomeGAP/latest/vpn/exit-nodes/))
 - **Real client addresses.** With the PROXY protocol, the homelab sees the address of each
   viewer.
   ([Client addresses](https://drewcarlson.github.io/HomeGAP/latest/services/client-addresses/))
-- **One label publishes a service.** Docker labels are the source of truth. The orchestrator
-  makes the rest match them.
+- **One label publishes a service.** The orchestrator reads your Docker labels and writes the
+  routes and the DNS records for them.
 - **Node lifecycle from a bare VPS.** A dashboard wizard turns a fresh server into a node over
   SSH. Updates roll out one node at a time, with automatic rollback.
   ([Add a node](https://drewcarlson.github.io/HomeGAP/latest/getting-started/add-node/))
 - **A built-in dashboard** for health, pausing, re-provisioning, users and devices, speed tests,
   diagnostics and node management. It also serves the documentation for its own version.
   ([The dashboard](https://drewcarlson.github.io/HomeGAP/latest/operations/dashboard/))
-- **Self-hosted maps** of the nodes and the homelab, on the dashboard and on an optional public
-  status page. No third-party map service.
-  ([Maps and locations](https://drewcarlson.github.io/HomeGAP/latest/operations/maps/))
-- **The orchestrator is never in the traffic path.** If it stops, the nodes continue to serve,
-  the mesh stays up and DNS continues to resolve.
 
 ## How it works
 
@@ -107,14 +100,14 @@ flowchart TD
 
 A viewer's request goes to the node that DNS picks. The node reads only the TLS server name and
 sends the encrypted stream over the mesh to your homelab Traefik, which ends TLS as it does
-today. A device of the VPN connects to a node, and the node forwards it to the homelab.
+today. A VPN device connects to a node, and the node forwards it to the homelab.
 [How HomeGAP works](https://drewcarlson.github.io/HomeGAP/latest/getting-started/how-it-works/)
 explains each step.
 
 ## A quick look
 
-Label your homelab Traefik as the front door. The root and every name one label under the domain
-that it serves are then published through the nodes, with no more labels:
+Label your homelab Traefik as the front door. HomeGAP then publishes the root domain and every
+subdomain one level below it through the nodes, with no more labels:
 
 ```yaml
 traefik:
@@ -180,16 +173,16 @@ a public issue.
 ## Contributing
 
 Issues and pull requests are welcome. Before you open a pull request, make sure that the unit
-tests pass (`./gradlew macosArm64Test :presentation:jsNodeTest`). For changes to provisioning, routing or DNS, the
-[end-to-end tests](https://drewcarlson.github.io/HomeGAP/latest/development/e2e/) must also pass.
+tests pass (`./gradlew macosArm64Test :presentation:jsNodeTest`). For changes to provisioning,
+routing or DNS, the [end-to-end tests](https://drewcarlson.github.io/HomeGAP/latest/development/e2e/) must also pass.
 [Build from source](https://drewcarlson.github.io/HomeGAP/latest/development/building/) tells you
 how to build and test HomeGAP.
 
 ## Acknowledgements
 
 HomeGAP builds on [Traefik](https://traefik.io/), [WireGuard](https://www.wireguard.com/) and
-[Bunny DNS](https://bunny.net/dns/). The apps of [Pangolin](https://github.com/fosrl/pangolin)
-by Fossorial, and its `olm` client, connect to the VPN of HomeGAP.
+[Bunny DNS](https://bunny.net/dns/). The VPN uses the apps and the `olm` client of
+[Pangolin](https://github.com/fosrl/pangolin) by Fossorial.
 
 ## AI assistance
 

@@ -28,7 +28,7 @@ When the homelab answers two checks in a row, the node removes the page.
 
 The sign-in and the VPN change as follows:
 
-- A node answers the sign-in address itself. The Traefik of each node checks the sign-in of the homelab every 5 seconds, and uses the agent of the node when that check fails.
+- A node answers the sign-in address itself. The Traefik on each node checks the sign-in of the homelab every 5 seconds, and uses the agent of the node when that check fails.
 - A user can sign in at a node with a HomeGAP password. The OpenID Connect provider is not available at a node. With `sign_in.passwords: false`, no user can sign in during the outage. A machine can.
 - A device that signs in at a node gets the exits only. "Exit via `<node>`" continues to work. Private services of the homelab and "Exit via homelab" do not work.
 - A block of a user or a device does not reach a node until the homelab is up again.

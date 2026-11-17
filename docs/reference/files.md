@@ -114,7 +114,7 @@ The stack is in `node_stack.install_dir` (default `/opt/homegap`):
 
 | Path | Content |
 | --- | --- |
-| `compose.yml` | The compose file of the node stack: Traefik, the maintenance page, the agent of HomeGAP and, with `node_stack.crowdsec`, CrowdSec. |
+| `compose.yml` | The compose file of the node stack: Traefik, the maintenance page, the HomeGAP agent and, with `node_stack.crowdsec`, CrowdSec. |
 | `.env` | The environment of the stack, with mode 0600. With CrowdSec, it holds the key of the bouncer. |
 | `config/traefik/traefik_config.yml` | The static config of Traefik. |
 | `config/traefik/dynamic/homegap-routes.yml` | The routes that HomeGAP writes. |

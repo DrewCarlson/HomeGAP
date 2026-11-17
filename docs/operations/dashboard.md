@@ -102,7 +102,7 @@ The token always gives full access. Each script and each API client continues to
 
 ## The token and the live data
 
-A bearer token protects the `/api` routes. Two routes have their own check. The terminal WebSocket uses a one-time ticket, which a request with the token gets. The Traefik of the homelab can read `/api/traefik/homelab` from the front door container without the token.
+A bearer token protects the `/api` routes. Two routes have their own check. The terminal WebSocket uses a one-time ticket, which a request with the token gets. The homelab Traefik can read `/api/traefik/homelab` from the front door container without the token.
 
 Set the token with `dashboard.auth_token_env` or `dashboard.auth_token_file`. If the config names no token, or the token is not available, HomeGAP creates one. It keeps that token in the file `dashboard-token` in its data directory, with mode 0600. To read the token, run this command:
 
@@ -176,7 +176,7 @@ The **Mesh** panel is below the table. For each pair of members, it shows the ti
 
 The page shows each service, with its response time through each node. Amber is slow (over 1 s). Rose is failing, with the status code. A dash means that the node does not serve it.
 
-The health of a service through a node has two parts. The first part is the mesh link of the node. The second part is one HTTPS request through the Traefik of the node, on each pass. HomeGAP sends the request only for public HTTP services, and the request accepts each certificate. No answer in 3 seconds or a 5xx status is a failure.
+The health of a service through a node has two parts. The first part is the mesh link of the node. The second part is one HTTPS request through the Traefik on the node, on each pass. HomeGAP sends the request only for public HTTP services, and the request accepts each certificate. No answer in 3 seconds or a 5xx status is a failure.
 
 Filter by hostname or container. Select a service to see how each node serves it, how HomeGAP publishes it and its source labels. Each service has **Pause service** or **Resume service**, and **Logs**, which opens the **Diagnostics** page. An `http` or `https` service also has **Open**.
 

@@ -47,7 +47,7 @@ A node always relays the traffic between a device and the homelab. There is no d
 
 The mesh agent writes one set of firewall rules for each device, from the roles of its user. A block, a removal or a change of roles updates the rules at once.
 
-## Settings of the VPN
+## VPN settings
 
 All keys of `vpn` have a default. See also the [Configuration reference](../configuration/reference.md).
 

@@ -57,7 +57,7 @@ This page defines the terms that the HomeGAP docs use.
 : A service under `homegap.services.<name>.` on a container that can also have other services. Its key is `<host slug>--<name>`. See [Labels](../services/labels.md).
 
 **Node**
-: A VPS that runs Traefik, the maintenance page and the agent of HomeGAP. Node ids are like `na1`, `eu1` and `as1`. See [Prepare the servers](../getting-started/servers.md).
+: A VPS that runs Traefik, the maintenance page and the HomeGAP agent. Node ids are like `na1`, `eu1` and `as1`. See [Prepare the servers](../getting-started/servers.md).
 
 **Olm**
 : The command line client of the Pangolin apps. A machine connects with it.

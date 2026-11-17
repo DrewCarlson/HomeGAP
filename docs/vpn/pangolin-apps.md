@@ -24,11 +24,11 @@ Each node serves this address. Bunny DNS sends the device to a healthy node, so 
 
     <img src="../img/pangolin/01-pangolin-setup.png" alt="The Add Account dialog of the Pangolin app with Self-hosted or dedicated selected and the address of the server" width="500px">
 
-4. The app shows a code and opens the sign-in page of HomeGAP in the browser.
+4. The app shows a code and opens the HomeGAP sign-in page in the browser.
 5. Compare the code on the page with the code in the app.
 6. Sign in with the provider, or with the email address and the HomeGAP password.
 
-    <!-- SCREENSHOT: docs/img/pangolin/02-homegap-signin.png | The sign-in page of HomeGAP in the browser, with the device, the code and the password form -->
+    <!-- SCREENSHOT: docs/img/pangolin/02-homegap-signin.png | The HomeGAP sign-in page in the browser, with the device, the code and the password form -->
 
 7. The page **Device approved** opens the app again. If it does not, click **Open the app**.
 8. Connect the app. The app shows **Connected**.
@@ -123,7 +123,7 @@ For other names, HomeGAP gives the app the DNS servers of `vpn.tunnel_dns.resolv
 - A user needs a HomeGAP user with the same email address, also with an OpenID Connect provider.
 - A HomeGAP password has no second factor. A second factor comes from the provider.
 - A machine gets no list of exits.
-- The harness of HomeGAP runs `olm` 1.10.1. The calls of the apps come from the source of the Android app 0.8.3.
+- The HomeGAP harness runs `olm` 1.10.1. The calls of the apps come from the source of the Android app 0.8.3.
 
 <!-- FACT-CHECK: which versions of the Android, iOS and desktop apps connect to this build. PLAN.md says that the Android app was not run against this build and that only its source was read. -->
 

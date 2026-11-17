@@ -82,7 +82,7 @@ The provider proves the email address of the user. Without the settings of [User
     HOMEGAP_OIDC_CLIENT_SECRET=<the client secret>
     ```
 
-5. Add the provider to the config of HomeGAP:
+5. Add the provider to the HomeGAP config:
 
     ```yaml
     sign_in:

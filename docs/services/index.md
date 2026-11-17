@@ -8,7 +8,7 @@ The orchestrator reads the `homegap.*` labels of your containers from Docker. It
 
 ## Most services need no labels
 
-The front door carries the root and every name one label under your domain. The **front door** is the homelab Traefik container with the root domain in `homegap.expose` and `homegap.wildcard: "true"`. To publish a service through the front door, add a normal Traefik router at home.
+The front door carries the root and every name one level below your domain. The **front door** is the homelab Traefik container with the root domain in `homegap.expose` and `homegap.wildcard: "true"`. To publish a service through the front door, add a normal Traefik router at home.
 
 HomeGAP treats a service as the front door when its `homegap.expose` is equal to `domain` and its access is public. A raw service is never the front door. Each extra domain can have a front door of its own. See [Extra domains](extra-domains.md).
 
@@ -18,12 +18,12 @@ Label a container only when it needs its own path:
 
 - A dedicated hostname. The service gets its own route on the nodes and its own DNS record set. This route has priority over the wildcard. See [Traffic paths](traffic-paths.md).
 - Raw TCP or UDP ports. See [Raw TCP and UDP](raw-ports.md).
-- A private service, for the devices of the VPN only. See [Private services](private.md).
+- A private service, for VPN devices only. See [Private services](private.md).
 - Only some of the nodes serve the service. Use `homegap.regions` for this.
 
 For all labels, see the [Label reference](labels.md). For the real addresses of viewers and for names that only VPN devices can open, see [Client addresses and private-only services](client-addresses.md).
 
-HomeGAP has no sign-in for a public service. To put a sign-in in front of a public service, use a forward-auth middleware on the Traefik of the homelab.
+HomeGAP has no sign-in for a public service. To put a sign-in in front of a public service, use a forward-auth middleware on the homelab Traefik.
 
 ## Several services on one container
 

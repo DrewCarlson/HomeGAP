@@ -18,7 +18,7 @@ For this reason, HomeGAP gives a node no certificate for a passthrough name. The
 | A service with `homegap.tls: terminate`. | Yes. |
 | A service with `homegap.tls: passthrough`. | No. |
 | The front door with `passthrough`, with or without `homegap.wildcard`. | No. |
-| The front door with `terminate`. | Yes: the root name, and the names of the status page and the speed test for each node. With `homegap.wildcard`, `*.<domain>` is on the certificate, and it replaces each name one label under the domain. |
+| The front door with `terminate`. | Yes: the root name, and the names of the status page and the speed test for each node. With `homegap.wildcard`, `*.<domain>` is on the certificate, and it replaces each name one level below the domain. |
 
 A service that speaks plain HTTP is always in `terminate` mode. See [Traffic paths](../services/traffic-paths.md).
 
@@ -26,12 +26,12 @@ The activity log shows each order, with the number of names. An order can take s
 
 ### The front door in terminate mode with a wildcard
 
-This is the only setup that puts a wildcard certificate on the nodes. The nodes then end TLS for each name one label under your domain. A person with root on a node can read all of that traffic.
+This is the only setup that puts a wildcard certificate on the nodes. The nodes then end TLS for each name one level below your domain. A person with root on a node can read all of that traffic.
 
 !!! danger "Warning"
     With `homegap.tls: terminate` and `homegap.wildcard: "true"` on the front door, the nodes hold a certificate for `*.<domain>`. Use this setup only if you trust each node and its provider with all web traffic of the domain.
 
-In this setup, HomeGAP refuses a service with `homegap.tls: passthrough` on a hostname one label under the domain. The wildcard on the nodes covers that hostname, so passthrough protects nothing. The error is `homegap.tls=passthrough is refused for <hostname>`. Set `homegap.tls: terminate` on that service, or use `passthrough` on the front door.
+In this setup, HomeGAP refuses a service with `homegap.tls: passthrough` on a hostname one level below the domain. The wildcard on the nodes covers that hostname, so passthrough protects nothing. The error is `homegap.tls=passthrough is refused for <hostname>`. Set `homegap.tls: terminate` on that service, or use `passthrough` on the front door.
 
 HomeGAP does not refuse a raw TCP or UDP service. A certificate has no effect on a protocol that does not use TLS. But a raw TCP service that uses TLS for a name under the domain has the same risk as a web service.
 
@@ -110,7 +110,7 @@ The page has these parts:
 - The status line gives the state in one sentence: valid, an order that runs, a failed order, the renewal window, or no certificate.
 - **Node certificate** shows the lifetime with the issue date, the renewal date and the expiry, and each name on the certificate. If the names in the config differ from the names on the certificate, it shows the names to add and to remove.
 - **Delivery to the nodes** shows, for each node, the version of the certificate that it has and what it serves on its management name.
-- **What a visitor gets** shows a TLS probe of each public name through each node. A name in `passthrough` mode has the tag **Homelab**: the Traefik of the homelab holds its certificate.
+- **What a visitor gets** shows a TLS probe of each public name through each node. A name in `passthrough` mode has the tag **Homelab**: the homelab Traefik holds its certificate.
 - **Orders** shows the last 20 orders and revocations, with the reason, the result and the duration.
 - **Who can issue** shows the CAA records that HomeGAP publishes, and the CAA records that DNS has now.
 

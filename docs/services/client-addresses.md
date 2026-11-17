@@ -1,6 +1,6 @@
 # Client addresses and private-only services
 
-This page tells you how to give the homelab the real address of each viewer. It also tells you how to make a Traefik allowlist that only the devices of the VPN pass.
+This page tells you how to give the homelab the real address of each viewer. It also tells you how to make a Traefik allowlist that only VPN devices pass.
 
 ## The problem
 
@@ -76,7 +76,7 @@ http:
 
 Put the middleware on the routers of the private-only services, in labels or in the files of Traefik.
 
-For the users, the roles and the devices of the VPN, see [Sign-in and VPN](../vpn/index.md) and [Users, machines and devices](../vpn/access.md).
+For the users, the roles and VPN devices, see [Sign-in and VPN](../vpn/index.md) and [Users, machines and devices](../vpn/access.md).
 
 ### Public traffic never uses the private network
 

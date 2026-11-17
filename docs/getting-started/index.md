@@ -21,10 +21,10 @@ Steps 8 to 10 are necessary only for the VPN and for private services.
 
 You do the steps above one time. After that, the orchestrator does this work by itself:
 
-- It provisions each node: Docker, `ufw`, Traefik, the maintenance page and the agent of HomeGAP.
+- It provisions each node: Docker, `ufw`, Traefik, the maintenance page and the HomeGAP agent.
 - It keeps the private mesh between the homelab and each node.
 - It orders the certificate of the nodes from Let's Encrypt, for the names that a node terminates.
-- It writes the routes of the Traefik of each node from the labels.
+- It writes the Traefik routes of each node from the labels.
 - It creates the Bunny geo records with their monitors. A new node gets DNS records only after its stack is up.
 
 ## Before production

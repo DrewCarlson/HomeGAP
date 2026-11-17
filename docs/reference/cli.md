@@ -30,7 +30,7 @@ Runs the mesh agent of the homelab, in the `homegap-mesh-agent` container. It ke
 | --- | --- | --- |
 | `--dir PATH` | `/mesh` | `HOMEGAP_MESH_DIR` |
 
-The agent reads the connected devices of the VPN from the folder `/vpn`. `HOMEGAP_VPN_DIR` sets a different folder. If the mesh folder is not a mount, the command prints a warning on stderr.
+The agent reads the connected VPN devices from the folder `/vpn`. `HOMEGAP_VPN_DIR` sets a different folder. If the mesh folder is not a mount, the command prints a warning on stderr.
 
 ## node-agent
 

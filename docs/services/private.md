@@ -1,6 +1,6 @@
 # Private services
 
-A private service is available only to the devices of the VPN. This page tells you how HomeGAP publishes a private service, and who can reach it.
+A private service is available only to VPN devices. This page tells you how HomeGAP publishes a private service, and who can reach it.
 
 ## How a private service works
 
@@ -75,7 +75,7 @@ dashboard:
   access: private
 ```
 
-The Traefik of the homelab then serves the dashboard at `orc.<domain>`. With `dashboard.access: private`, which is the default, the name is a private name of the front door. Thus the front door needs `homegap.private_network`. See [Private-only services](client-addresses.md#private-only-services). The roles come from `homegap.roles` on the front door.
+The homelab Traefik then serves the dashboard at `orc.<domain>`. With `dashboard.access: private`, which is the default, the name is a private name of the front door. Thus the front door needs `homegap.private_network`. See [Private-only services](client-addresses.md#private-only-services). The roles come from `homegap.roles` on the front door.
 
 Without a private path on the front door, the dashboard has no route, and you get this error:
 

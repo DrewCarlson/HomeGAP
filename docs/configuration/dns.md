@@ -30,7 +30,7 @@ A record of one node is for a name that only that node serves, for example its m
 - `ping`. Bunny sends a ping to the node. The answer shows only that the node is up.
 - `none`. Bunny does no check, and a failed node stays in the answers.
 
-With `http`, the Traefik of the node answers the request on port 80 at the IP address of the node. It sends the request over the mesh to one service of the homelab, with the health path of that service. That service is the front door. On a node that does not serve the front door, it is the first HTTP service of that node. The health path is the `homegap.healthcheck` label of the service (default `/`).
+With `http`, the Traefik on the node answers the request on port 80 at the IP address of the node. It sends the request over the mesh to one service of the homelab, with the health path of that service. That service is the front door. On a node that does not serve the front door, it is the first HTTP service of that node. The health path is the `homegap.healthcheck` label of the service (default `/`).
 
 If the service does not answer, the node answers 502, and Bunny shows the node as offline. A node with no HTTP service always answers 502. Thus, with the `http` monitor, Bunny shows such a node as offline.
 

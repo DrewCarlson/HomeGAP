@@ -23,7 +23,7 @@ For the format of the port list and its rules, see [Port lists](labels.md#port-l
 
 ## How a raw port works
 
-The kernel of the node forwards a raw port. The Traefik of the node has no part in it.
+The kernel of the node forwards a raw port. The Traefik on the node has no part in it.
 
 1. A packet arrives at the public port of the node.
 2. A rule in the chain `HG-RAW` of the node changes its destination to the same port on the mesh address of the homelab.
@@ -84,7 +84,7 @@ The agent opens a new port and closes a removed port without a restart. Open con
 
 ## Private raw services
 
-With `homegap.access: private`, a raw service gets no public port and no DNS record. Only the devices of the VPN can reach it, on the ports of the container. A `public:` part has no effect there. See [Private services](private.md).
+With `homegap.access: private`, a raw service gets no public port and no DNS record. Only VPN devices can reach it, on the ports of the container. A `public:` part has no effect there. See [Private services](private.md).
 
 ## Examples
 

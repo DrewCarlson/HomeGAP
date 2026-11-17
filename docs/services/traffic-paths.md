@@ -6,7 +6,7 @@ HomeGAP sends traffic to a service on one of several paths. This page tells you 
 
 Every path uses the mesh between a node and the homelab. Each service has one port on the mesh address of the homelab. The node sends the traffic of the service to that port. There, the `homegap-mesh` container forwards it to the container of the service. See [The mesh](../reference/mesh.md).
 
-The orchestrator writes all routes of the Traefik of a node, in one routes file. Traefik loads the file again after each change, without a restart.
+The orchestrator writes all Traefik routes of a node, in one routes file. Traefik loads the file again after each change, without a restart.
 
 The ports of the web services on the mesh address start at `node_stack.mesh_port_base` (default 40000). Only the nodes can reach them, over the mesh. HomeGAP never publishes these ports.
 
@@ -14,7 +14,7 @@ The ports of the web services on the mesh address start at `node_stack.mesh_port
 
 This is the default path. The homelab Traefik claims the root domain and `*.<domain>`.
 
-1. On each node, a Traefik TCP router on `:443` reads the TLS SNI. It matches the root and any single label under the domain.
+1. On each node, a Traefik TCP router on `:443` reads the TLS SNI. It matches the root and any name one level below the domain.
 2. The router forwards the encrypted stream to the port of the front door on the mesh address of the homelab.
 3. The `homegap-mesh` container forwards the stream to the homelab Traefik.
 

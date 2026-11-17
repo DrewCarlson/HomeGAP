@@ -18,7 +18,7 @@ For a label with a fixed set of values, any other value gives the error `<key> m
 | `homegap.port` | A port from 1 to 65535. For raw services, a port list. | `443` for `https`, `80` for `http`. | Sets the port of the container. Raw services need it. See [Port lists](#port-lists). |
 | `homegap.tls` | `passthrough`, `terminate` | `passthrough` | With `passthrough`, the node sees only the SNI. With `terminate`, the node ends TLS. See [Traffic paths](traffic-paths.md). |
 | `homegap.regions` | Node ids, separated by commas. | `all` | Limits the service to these nodes, for example `na1,as1`. The value `all` or an empty value selects every node. |
-| `homegap.access` | `public`, `private` | `public` | With `private`, only the devices of the VPN can reach the service. See [Private services](private.md). |
+| `homegap.access` | `public`, `private` | `public` | With `private`, only VPN devices can reach the service. See [Private services](private.md). |
 | `homegap.healthcheck` | An HTTP path that starts with `/`, or `tcp`. | None. | Sets the path of the health request of Bunny, on the service that this request goes to. See [Health resource](traffic-paths.md#health-resource). |
 
 ### Rules for the core labels
@@ -28,7 +28,7 @@ For a label with a fixed set of values, any other value gives the error `<key> m
 - The node always terminates plain `http`. If you set `homegap.tls: passthrough` on an `http` service, you get the warning `plain-http services cannot be passed through; the node terminates TLS (tls=terminate)`.
 - On raw services, `homegap.tls` has no effect. HomeGAP gives a warning.
 - An unknown node id in `homegap.regions` gives the warning "regions reference unknown node(s): ...".
-- If the front door has `homegap.tls: terminate` and `homegap.wildcard`, HomeGAP refuses `homegap.tls: passthrough` on another hostname one label under the domain. See [Certificates](../configuration/certificates.md).
+- If the front door has `homegap.tls: terminate` and `homegap.wildcard`, HomeGAP refuses `homegap.tls: passthrough` on another hostname one level below the domain. See [Certificates](../configuration/certificates.md).
 - Each other value of `homegap.healthcheck` gives the error `homegap.healthcheck must be an HTTP path starting with '/' or 'tcp'`. With `tcp` or without the label, the path of the health request is `/`.
 
 ## Extension labels

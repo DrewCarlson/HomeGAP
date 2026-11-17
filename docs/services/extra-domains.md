@@ -28,7 +28,7 @@ HomeGAP serves one base domain, the `domain` of the config file. The management 
 
 3. Save the config file. HomeGAP reads it in the next pass.
 
-A new domain does not change the stack of a node. HomeGAP writes the new routes to the routes file of each node, and the Traefik of the node loads them without a restart.
+A new domain does not change the stack of a node. HomeGAP writes the new routes to the routes file of each node, and the Traefik on the node loads them without a restart.
 
 ### Check the result
 
@@ -62,7 +62,7 @@ HomeGAP refuses a hostname that is outside all the domains of the config file. T
 
 ## A front door for an extra domain
 
-Each domain can have its own **front door**. The front door of a domain is the public service with the root of that domain in `homegap.expose`. With `homegap.wildcard: "true"`, it also takes every name one label under the domain that has no service of its own.
+Each domain can have its own **front door**. The front door of a domain is the public service with the root of that domain in `homegap.expose`. With `homegap.wildcard: "true"`, it also takes every name one level below the domain that has no service of its own.
 
 Each front door is its own container. In this example, one Traefik is the front door of the base domain. A second Traefik is the front door of an extra domain:
 
@@ -107,7 +107,7 @@ The root of a domain can belong to a service that has no relation to HomeGAP, fo
 
 HomeGAP then writes records only for the subdomains that a service uses. It writes no record at the root and no wildcard record, and it does not change the records that you add there.
 
-With `caa: false`, HomeGAP publishes no CAA records for the domain. Without it, the CAA records of HomeGAP at the root let only Let's Encrypt issue certificates for the domain, and only with the DNS challenge. That stops the certificate of a root service that uses a different authority or a different challenge.
+With `caa: false`, HomeGAP publishes no CAA records for the domain. Without it, the HomeGAP CAA records at the root let only Let's Encrypt issue certificates for the domain, and only with the DNS challenge. That stops the certificate of a root service that uses a different authority or a different challenge.
 
 ## What HomeGAP does for each extra domain
 

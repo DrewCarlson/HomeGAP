@@ -8,7 +8,7 @@ The orchestrator holds every SSH key, the Bunny API key and the key that signs t
 
 - Run it on a minimal host.
 - Mount the secrets. Do not put them in the image.
-- Keep the dashboard private. Every `/api` route needs the dashboard token or a sign-in through `dashboard.sso`, with two exceptions. The terminal WebSocket needs a one-time ticket. The Traefik of the homelab reads `/api/traefik/homelab` from the front door container. Set your own token with `dashboard.auth_token_env`. An address that sends more than 20 wrong tokens in one minute gets the answer `429` until that minute ends. For a request that the front door forwards, the address is the address of the viewer, so one viewer cannot lock a different viewer out. The dashboard loads only its own files, and no other page can show it in a frame.
+- Keep the dashboard private. Every `/api` route needs the dashboard token or a sign-in through `dashboard.sso`, with two exceptions. The terminal WebSocket needs a one-time ticket. The homelab Traefik reads `/api/traefik/homelab` from the front door container. Set your own token with `dashboard.auth_token_env`. An address that sends more than 20 wrong tokens in one minute gets the answer `429` until that minute ends. For a request that the front door forwards, the address is the address of the viewer, so one viewer cannot lock a different viewer out. The dashboard loads only its own files, and no other page can show it in a frame.
 
 !!! danger "Warning"
     If somebody gets access to the dashboard or to the orchestrator host, that person has control of every node and of every user.
@@ -129,7 +129,7 @@ The nodes send an HSTS header on each name that they terminate. A browser then u
 
 ## Calls to outside services
 
-The software that HomeGAP runs makes no calls home of its own. On the Traefik of each node, HomeGAP turns off the version check and the usage data.
+The software that HomeGAP runs makes no calls home of its own. HomeGAP turns off the version check and the usage data of Traefik on each node.
 
 The system needs the calls that remain:
 
