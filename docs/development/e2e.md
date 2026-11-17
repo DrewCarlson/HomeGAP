@@ -63,6 +63,27 @@ e2e/verify-oidc.sh eve
 
 The harness maps the groups of Authelia to roles (`sign_in.oidc.group_roles`) and makes users at the first sign-in. `ada` is in a group that gives `Admin`, `eve` in one that gives `Member`, and `mallory` in none, so HomeGAP refuses `mallory`.
 
+## Check the trusted node
+
+`e2e/verify-trusted.sh` joins the machine `node-guard` as a trusted node and checks it. The machine has Docker and no port that anything reaches, and it is not in `nodes`.
+
+```bash
+e2e/verify-trusted.sh
+```
+
+The script does these checks:
+
+- The invite gives one command at `vpn-join.test.example.net`, and a wrong token gives 404.
+- The machine runs the command and prints a check code. From then on, each file of the invite gives 404.
+- The dashboard shows the same check code. The machine has no mesh interface before the accept.
+- After the accept, the trusted node answers through the tunnel, with a link to each node. The stack publishes no port.
+- A node has the rule that sends the tunnel on, and the homelab sees the tunnel come from the mesh address of a node.
+- The homelab orders the certificate with the request of the trusted node. The homelab has no key for it, and the user of the machine cannot read the key.
+- With the mesh namespace of the homelab stopped, a passthrough name through each node gives 503 with the certificate of the trusted node. With the trusted node stopped too, the node closes the connection.
+- With the mesh link of the carrier down, the tunnel moves to the other node.
+
+The last line is `OK: the trusted node`. On a machine that joined already, the script skips the join.
+
 ## What verify.sh checks
 
 `e2e/verify.sh` does these checks on every node:

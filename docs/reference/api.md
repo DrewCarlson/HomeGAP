@@ -92,6 +92,20 @@ The status snapshot has a `certificates` part. It holds the facts of the certifi
 | `GET /api/nodes/{id}/logs?service=&since=&tail=` | Returns the logs of a container. `service` is a container of the node stack. See [Diagnostics and troubleshooting](../operations/troubleshooting.md). The default of `since` is `30m`. The default of `tail` is 300 lines, and the maximum is 5000. |
 | `GET /api/nodes/{id}/diagnostics` | Returns the read-only diagnostics bundle of the node: `{node, title, text, at}`. |
 
+## Trusted nodes
+
+See [Trusted node](../operations/trusted-node.md).
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/trusted` | Returns each trusted node with its state: `new`, `invited`, `asked`, `declined` or `joined`. A node that a machine asks to join as has `request`, with the address of the machine and its check code. |
+| `POST /api/trusted/{id}/invite` | Makes an invite, which ends an older one. A node that the config does not have goes into `trusted_nodes` first. The answer has `command`, the one line for the machine, `expiresAt` and `note`, which says who can read the join. HomeGAP does not keep the token of the command. |
+| `POST /api/trusted/{id}/accept` | Accepts the machine that asks to join. |
+| `POST /api/trusted/{id}/decline` | Refuses the machine that asks to join. Its invite ends. |
+| `DELETE /api/trusted/{id}` | Removes the node from the config, forgets its keys and revokes its certificate. |
+
+The status (`GET /api/status`) has the same list in `trustedNodes`.
+
 ## Terminal
 
 When `dashboard.terminal` is off, the routes that start a shell or give a ticket answer with an error. `GET /api/terminal` then returns `enabled: false`.

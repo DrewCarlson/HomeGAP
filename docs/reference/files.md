@@ -60,6 +60,8 @@ The orchestrator and the mesh agent share this folder.
 | `host-gateway` | The mesh agent | The address of the homelab host, as the mesh namespace reaches it. |
 | `hg-mesh.key`, `hg-mesh.conf` | The mesh agent | The WireGuard key and the config of the mesh interface, with mode 0600. |
 | `hg-vpn.key`, `hg-vpn.conf` | The mesh agent | The WireGuard key and the config of the VPN interface, with mode 0600. |
+| `hg-trust.key`, `hg-trust.conf` | The mesh agent | The WireGuard key and the config of the tunnel to the trusted nodes, with mode 0600. |
+| `trusted.json` | The mesh agent | The last answer of each trusted node. |
 
 ### `data/identity` (at `/identity`)
 
@@ -107,6 +109,26 @@ See [Sign-in and VPN](../vpn/index.md).
 | `/usr/share/homegap/deploy` | The files of the homelab stack, for `homegap init`. |
 
 The image creates the system user `homegap` (uid 10001), with the home directory `/data`. The Dockerfile has no `USER` line, so a container runs as root unless the compose file sets a user. The shipped compose file runs the orchestrator and the sign-in as the owner of the stack folder.
+
+## The trusted node
+
+The stack is in `~/homegap-trusted` on the machine of a friend, and in `/opt/homegap-trusted` on a machine that HomeGAP set up over SSH. See [Trusted node](../operations/trusted-node.md).
+
+| Path | Content |
+| --- | --- |
+| `compose.yml` | The compose file of the stack: Traefik and the HomeGAP agent, in one network namespace. |
+| `.env` | The images of the stack. `update.sh` writes it. |
+| `repositories` | The repository of each image. `update.sh` refuses an image of another repository. |
+| `update.sh`, `remove.sh` | The scripts that update and remove the stack. |
+| `update/request` | The images that the homelab asks for. The agent writes it. |
+| `update/status` | The image that the agent runs. `update.sh` waits for it. |
+| `state/` | The keys of the node, with mode 0600 and root as owner: the two WireGuard keys, the key for signatures and the key of the certificate. Also the last state from the homelab. |
+| `state/check-code` | The check code of the join. |
+| `traefik/traefik.yml` | The static config of Traefik. |
+| `traefik/dynamic/` | The routes of the page and the file that tells Traefik where the certificate is. The agent writes them. |
+| `traefik/certs/trusted.crt`, `trusted.key` | The certificate that the homelab ordered and its key, with mode 0600 and root as owner. |
+
+On the homelab, the data directory holds the certificate of the trusted node and its request, in `acme/trusted-<id>.crt`, `.csr` and `.json`. It never holds the key.
 
 ## The node
 

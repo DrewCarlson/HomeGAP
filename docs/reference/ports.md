@@ -35,6 +35,8 @@ A firewall at the provider level must open the same ports.
 | 8090/tcp | The `homegap-maintenance` container | The maintenance page. The container publishes no port, so only the Traefik on the node reaches it. |
 | `127.0.0.1:8082` | The `traefik` container | The metrics of Traefik. The orchestrator reads them through SSH. |
 
+| `mesh.trust_port`/udp (51822) | The mesh address of the node, with a trusted node | The node sends the tunnel of the trusted node on to the homelab. The rule accepts only the mesh address of the trusted node. |
+
 `ufw` opens no port on the mesh interface.
 
 ## Node: reserved ports

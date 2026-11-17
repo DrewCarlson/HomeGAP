@@ -20,7 +20,8 @@ The maintenance service on each node checks every 2 seconds that the homelab ans
 | Traffic | What the node does |
 | --- | --- |
 | A site that the node terminates | It shows a "back shortly" page with status 503. The label `homegap.maintenance_page: "false"` disables the page for a service. |
-| A passthrough site | It closes the connection immediately. The node has no certificate for the name, so it cannot show a page. |
+| A passthrough site, with a [trusted node](trusted-node.md) that the node reaches | The node sends the stream to the trusted node, which shows the "back shortly" page with status 503 and a valid certificate. The node still reads nothing. |
+| A passthrough site, with no trusted node | It closes the connection immediately. The node has no certificate for the name, so it cannot show a page. |
 | A raw TCP or UDP port | The connection fails. |
 | The status page and the speed test | The node shows the "back shortly" page. |
 

@@ -115,6 +115,15 @@ speedtest:
 # round trip through each. Shares speedtest.bind: also route status-*.<domain> to port 8089.
 # Where the homelab is, for the maps (also settable on the dashboard's Locations page).
 # The public status page only ever shows its region.
+# A trusted node: a machine with no public name and no open port. It shows the maintenance page
+# for the names that the nodes pass through while the homelab is away. HomeGAP adds an entry
+# here when you make an invite on the Nodes page. See docs/operations/trusted-node.md.
+# trusted_nodes:
+#   - id: guard              # the machine of a friend joins with an invite: no more fields
+#   - id: guard              # your own machine: HomeGAP sets it up over SSH
+#     host: 203.0.113.50
+#     ssh_key_file: /data/ssh/guard
+
 # homelab:
 #   location: { latitude: 32.78, longitude: -96.8, name: "Dallas, Texas" }
 #   ssh:                     # SSH to the homelab host, for VPN devices only

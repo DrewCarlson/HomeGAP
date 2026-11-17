@@ -109,6 +109,23 @@ During an outage of the homelab, a node with an exit signs devices in itself, wi
 !!! danger "Warning"
     A node ends TLS for the name of the sign-in. A person with root on a node can read the passwords that users type there. That person can also read the session tokens of the devices that connect through it. With a token, that person can act as its user, with the rights of that user, until you block the user. The password hashes on a node are also open to an offline attack. Use `sign_in.oidc` with a second factor, and rent nodes only from providers that you trust.
 
+## What a trusted node holds and can do
+
+A trusted node is a machine that you select, with no public name and no open port. It is optional. See [Trusted node](../operations/trusted-node.md). It holds:
+
+- The key of its own certificate, for the names that the nodes pass through. The key never leaves the machine.
+- Its own mesh key, the key of its tunnel to the homelab, and a key for signatures.
+- The public key of the homelab.
+
+A trusted node holds no SSH key, no Bunny key and no key that signs for the homelab. It gets its place on the networks only after you accept its join, and it accepts only an answer with the signature of the homelab.
+
+- **Its network.** The stack publishes no port, and the firewall of its namespace refuses each connection from the network of the machine. From the mesh, it takes only the streams that a node sends to its Traefik. From the tunnel, it takes only the state of the homelab.
+- **The tunnel.** The homelab and the trusted node cannot reach each other directly. A node carries their WireGuard tunnel over the mesh. The node carries packets that it cannot read.
+- **The join.** Behind a wildcard front door in passthrough mode, the join goes to a name that the nodes pass through, so no node reads the invite or the request. In each other case, a node ends TLS for the join. Then compare the check code before you accept.
+
+!!! danger "Warning"
+    The trusted node changes one rule of HomeGAP. Before: the certificates of your passthrough names stay at home. With a trusted node: they stay on machines that take no traffic from the internet. A person with root on the trusted node has a valid key for those names. To use it, that person also needs a place in the path of your visitors, for example a node. Give the role only to a machine of a person that you trust, and remove the node in HomeGAP when you stop using the machine. HomeGAP then revokes the certificate.
+
 A node cannot read the VPN traffic to the homelab. WireGuard encrypts it from the device to the mesh namespace, and the node only forwards the packets.
 
 ## Images

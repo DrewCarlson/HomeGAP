@@ -98,6 +98,9 @@ This page defines the terms that the HomeGAP docs use.
 **Terminate**
 : The TLS mode where the node ends TLS, with the certificate that HomeGAP orders for the nodes. See [Traffic paths](../services/traffic-paths.md).
 
+**Trusted node**
+: A machine outside your home with no public name and no open port. It holds its own certificate for the names that the nodes pass through, and it shows the maintenance page for them while the homelab is away. See [Trusted node](../operations/trusted-node.md).
+
 **Tunnel DNS**
 : The DNS servers of `vpn.tunnel_dns`. An app with "DNS over tunnel" sends its lookups to them through the VPN. See [Exit nodes and tunnel DNS](../vpn/exit-nodes.md).
 

@@ -19,6 +19,7 @@ This page lists every key of the config file, with its type and its default. A k
 | `vpn` | object | See below. | The VPN of the devices that sign in. |
 | `agent` | object | See below. | The HomeGAP agent on each node. |
 | `nodes` | list | `[]` | The nodes. |
+| `trusted_nodes` | list | `[]` | The trusted nodes: machines with no public name that stand in for the homelab. This version takes one. |
 | `dashboard` | object | See below. | The dashboard. |
 | `speedtest` | object | See below. | The speed tests. |
 | `status_page` | object | See below. | The public status page. |
@@ -90,6 +91,8 @@ See [Certificates](certificates.md).
 | --- | --- | --- | --- |
 | `subnet` | string | `10.77.0.0/24` | The IPv4 subnet of the mesh addresses. It must not overlap `100.64.0.0/10`. Use /26 or larger. |
 | `port` | integer | `51821` | The UDP port of the mesh on each node. The firewall of the node opens it. |
+| `trust_subnet` | string | `10.78.0.0/24` | The subnet of the tunnel between the homelab and a trusted node. It must not overlap `subnet` or `100.64.0.0/10`. |
+| `trust_port` | integer | `51822` | The UDP port of that tunnel, on the mesh addresses. No machine opens it to the internet. |
 
 See [The mesh](../reference/mesh.md).
 
@@ -99,6 +102,7 @@ See [The mesh](../reference/mesh.md).
 | --- | --- | --- | --- |
 | `url` | string | None. | The address of the sign-in, for example `https://vpn.example.net`. You put it into the apps. Each node serves it. Without it, there is no sign-in and no VPN. |
 | `passwords` | boolean | `true` | Lets a user sign in with a HomeGAP password. With `false`, HomeGAP accepts only the provider of `oidc`. |
+| `join_host` | string | None. | The name that a trusted node joins at. The default is `vpn-join.<domain>` behind a wildcard front door in passthrough mode, and the name of the sign-in in each other case. See [Trusted node](../operations/trusted-node.md#the-name-of-the-join). |
 | `oidc.issuer` | string | None. Necessary with `oidc`. | The address of the OpenID Connect provider. It must start with `https://`. |
 | `oidc.client_id` | string | None. Necessary with `oidc`. | The client id of HomeGAP at the provider. |
 | `oidc.client_secret_env` | string | `HOMEGAP_OIDC_CLIENT_SECRET` | The environment variable of the sign-in container that holds the client secret. |
@@ -170,6 +174,18 @@ If a node has a `region` but no `location`, HomeGAP uses a rough center of the r
 | `ME` | 25.3 | 51.5 |
 | `AS` | 22.0 | 79.0 |
 | `OC` | -25.3 | 133.8 |
+
+## trusted_nodes[]
+
+| Key | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `id` | string | None. Necessary. | The id of the trusted node. It must be different from each node id. |
+| `host` | string | None. | The SSH address of the machine. With it, HomeGAP sets the machine up over SSH. Without it, the machine joins with an invite. |
+| `ssh_user` | string | `root` | The user of the SSH login. A user that is not root needs `sudo` with no password. |
+| `ssh_port` | integer | `22` | The port of the SSH server. |
+| `ssh_key_file` | string | None. Necessary with `host`. | The file with the SSH key. |
+
+See [Trusted node](../operations/trusted-node.md).
 
 ## dashboard
 

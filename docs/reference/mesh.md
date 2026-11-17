@@ -29,6 +29,8 @@ The addresses do not change. The homelab is host 1 of `mesh.subnet`. A node is h
 
 The **slot** of a node is permanent. HomeGAP keeps the slots in its state, so a node keeps its address when other nodes go or change their order in the config. A new node gets the lowest free slot. A node that waits for its removal keeps its slot until the removal ends. There are 32 slots, thus the maximum is 32 nodes.
 
+A trusted node is host `2 + slot`, so the first one is `10.77.0.2`. See [Trusted nodes](#trusted-nodes).
+
 The slot also gives the node its exit address in the VPN. See [Exits and tunnel DNS](../vpn/exit-nodes.md).
 
 ## Keys
@@ -42,6 +44,27 @@ The mesh agent of the homelab makes the key of the homelab one time, in the fold
 The homelab has no public endpoint. It dials each node and sends a keepalive every 25 seconds. Thus the mesh works behind NAT, and no DNS record publishes your home address.
 
 The nodes connect to each other directly, on their public addresses and `mesh.port`. Each peer has only the one mesh address of the other member as its permitted address.
+
+## Trusted nodes
+
+A [trusted node](../operations/trusted-node.md) is a member of the mesh with no endpoint. As the homelab does, it dials each node and sends a keepalive. Each node has it as a peer. The homelab does not, because the two cannot reach each other directly.
+
+The homelab and a trusted node talk through a second WireGuard tunnel, `hg-trust`, inside the mesh:
+
+1. The trusted node sends the packets of the tunnel to the mesh address of a node, on `mesh.trust_port`.
+2. That node sends them on to the same port of the homelab. A rule of its firewall does this, only for the mesh address of the trusted node.
+3. The homelab answers where the last valid packet came from, so it needs no setting.
+
+The node carries packets that it cannot read: WireGuard of the tunnel encrypts them between the homelab and the trusted node.
+
+| Member | Address in the tunnel (default `mesh.trust_subnet`) |
+| --- | --- |
+| The homelab | `10.78.0.1` |
+| The first trusted node | `10.78.0.2` |
+
+The trusted node selects the node that carries the tunnel. The homelab sends the trusted node its state four times a minute. If nothing arrives for 40 seconds, the trusted node takes the next node that it has a link to. The **Nodes** page shows the node that carries the tunnel.
+
+Through the tunnel, the homelab sends the trusted node its place on the networks, its certificate and the images of its stack. The trusted node answers with its links, its certificate request and the images that it runs.
 
 ## The interface of a node
 

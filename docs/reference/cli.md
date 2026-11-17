@@ -32,6 +32,39 @@ Runs the mesh agent of the homelab, in the `homegap-mesh-agent` container. It ke
 
 The agent reads the connected VPN devices from the folder `/vpn`. `HOMEGAP_VPN_DIR` sets a different folder. If the mesh folder is not a mount, the command prints a warning on stderr.
 
+## trusted-node
+
+```text
+homegap trusted-node list
+homegap trusted-node invite ID
+homegap trusted-node accept ID
+homegap trusted-node decline ID
+homegap trusted-node remove ID
+```
+
+Manages the trusted nodes. Run it in the orchestrator container. See [Trusted node](../operations/trusted-node.md).
+
+| Command | What it does |
+| --- | --- |
+| `list` | Prints each trusted node with its state. |
+| `invite ID` | Makes an invite and prints the one line for the machine. A node that the config does not have goes into `trusted_nodes` first. |
+| `accept ID` | Prints the check code of the machine that asks to join, and accepts the machine. |
+| `decline ID` | Refuses the machine that asks to join. Its invite ends. |
+| `remove ID` | Removes the node from the config, forgets its keys and revokes its certificate. |
+
+## trusted-agent
+
+```text
+homegap trusted-agent [--dir PATH] [--update PATH]
+```
+
+Runs the agent of a trusted node, on that machine. The stack of the trusted node starts it in the `homegap-trusted-agent` container, so you do not run it yourself.
+
+| Option | Default | What it is |
+| --- | --- | --- |
+| `--dir PATH` | `/state` | The folder with the keys of the node and its last state from the homelab. |
+| `--update PATH` | `/update` | The folder where the agent writes the update request for `update.sh`. |
+
 ## node-agent
 
 ```text
