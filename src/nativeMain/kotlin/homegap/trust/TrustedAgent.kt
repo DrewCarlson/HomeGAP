@@ -1,15 +1,19 @@
 package homegap.trust
 
 import homegap.VERSION
+import homegap.acme.Csr
+import homegap.acme.X509
 import homegap.identity.Keys
 import homegap.identity.Signed
 import homegap.identity.SigningKey
 import homegap.mesh.TunnelCarrier
 import homegap.mesh.WireGuard
+import homegap.platform.Crypto
 import homegap.platform.Files
 import homegap.platform.env
 import homegap.platform.nowMillis
 import homegap.platform.runCatchingCancellable
+import homegap.provision.MaintenancePage
 import homegap.provision.Mesh
 import homegap.provision.Trust
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -29,7 +33,10 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.host
 import io.ktor.server.routing.put
+import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
@@ -51,7 +58,10 @@ import kotlin.time.Duration.Companion.seconds
  * - It takes its state from the homelab through the tunnel, and keeps it for a start with no
  *   homelab.
  */
-class TrustedAgent(private val dir: String, private val updateDir: String) {
+class TrustedAgent(private val dir: String, private val updateDir: String, private val traefik: Traefik) {
+    /** The folders that the Traefik of the stack reads: its routes ([dynamic]) and its certificate ([certs]). */
+    class Traefik(val dynamic: String, val certs: String)
+
     private val logger = KotlinLogging.logger("trusted")
     private val networkFile = "$dir/network.json"
     private val stateFile = "$dir/state.json"
@@ -67,13 +77,19 @@ class TrustedAgent(private val dir: String, private val updateDir: String) {
     /** The time of the last state from the homelab (epoch ms). The homelab sends one four times a minute. */
     @Volatile private var heardAt = 0L
 
+    /** The request for the certificate that the homelab asked for, and the end of the certificate that Traefik has. */
+    @Volatile private var request: Trust.Request? = null
+
+    @Volatile private var certificateEnds: Long? = null
+
     suspend fun run(): Unit = coroutineScope {
         Files.mkdirs(dir)
         Files.delete("$dir/${TrustedStack.PROBLEM_FILE}")
         val keys = runCatchingCancellable { keys() }.getOrElse { stop("this machine cannot run the trusted node: ${it.message}") }
         Files.writeAtomic("$dir/${TrustedStack.CHECK_CODE_FILE}", CheckCode.of(keys) + "\n")
         reportRunning()
-        val joined = stored() ?: join(keys)
+        runCatching { Files.writeAtomic("${traefik.dynamic}/$PAGE_FILE", PAGE_ROUTES) }
+        val joined = stored()?.also { state -> runCatching { tls(state.tls) } }?.network ?: join(keys)
         network = joined
         logger.info { "trusted node ${joined.node}: ${joined.meshAddress} on the mesh, ${joined.edges.size} node(s)" }
         serve(keys)
@@ -98,6 +114,8 @@ class TrustedAgent(private val dir: String, private val updateDir: String) {
                 via = via,
                 links = linksOf(current, links),
                 images = running(),
+                request = request,
+                certificateEnds = certificateEnds,
                 updateService = Files.readTextOrNull("$dir/${TrustedStack.UPDATE_SERVICE_FILE}")?.trim() == "yes",
             )
             withTimeoutOrNull(INTERVAL) { changes.receive() }
@@ -124,11 +142,12 @@ class TrustedAgent(private val dir: String, private val updateDir: String) {
         return Trust.Keys(mesh, trust, signing.publicKey)
     }
 
-    private fun stored(): Trust.Network? {
+    /** The last state of the homelab, or the network of the join before the first state. */
+    private fun stored(): Trust.State? {
         val state = Files.readTextOrNull(stateFile)?.let { runCatching { JSON.decodeFromString<Trust.State>(it) }.getOrNull() }
         val joined = Files.readTextOrNull(networkFile)
             ?.let { runCatching { JSON.decodeFromString<Trust.Network>(it) }.getOrNull() }
-        return state?.network ?: joined
+        return state ?: joined?.let { Trust.State(it) }
     }
 
     // ------------------------------------------------------------------ join
@@ -249,6 +268,11 @@ class TrustedAgent(private val dir: String, private val updateDir: String) {
         ) {
             routing {
                 put(Trust.STATE_PATH) {
+                    // The firewall admits only the homelab. This check holds also if the firewall is not there.
+                    if (call.request.local.remoteAddress != network?.homelabTrust) {
+                        call.respond(HttpStatusCode.Forbidden)
+                        return@put
+                    }
                     val text = call.receiveText()
                     val state = runCatching { JSON.decodeFromString<Trust.State>(text) }.getOrNull()
                     if (state == null || state.network.node != network?.node) {
@@ -261,6 +285,34 @@ class TrustedAgent(private val dir: String, private val updateDir: String) {
                 }
             }
         }.start(wait = false)
+        servePage()
+    }
+
+    /**
+     * The page for each name that a node sends here while the homelab is away. The Traefik of
+     * the stack ends TLS and is the only client: the server listens on the loopback address.
+     */
+    private fun servePage() {
+        embeddedServer(
+            CIO,
+            configure = {
+                reuseAddress = true
+                connector {
+                    host = "127.0.0.1"
+                    port = PAGE_PORT
+                }
+            },
+        ) {
+            routing { route("{...}") { handle { call.away(network?.node.orEmpty()) } } }
+        }.start(wait = false)
+    }
+
+    /** Answers 503 with the maintenance page for the name of the request. */
+    private suspend fun ApplicationCall.away(node: String) {
+        val name = request.host().take(MAX_NAME)
+        response.headers.append("Cache-Control", "no-store")
+        response.headers.append("Retry-After", RETRY_AFTER)
+        respondText(MaintenancePage.page(name, node), ContentType.Text.Html, HttpStatusCode.ServiceUnavailable)
     }
 
     private fun take(state: Trust.State, text: String) {
@@ -269,6 +321,7 @@ class TrustedAgent(private val dir: String, private val updateDir: String) {
         }
         heardAt = nowMillis()
         runCatching { requestUpdate(state.images) }
+        runCatching { tls(state.tls) }.onFailure { logger.error { "cannot keep the certificate: ${it.message}" } }
         if (Files.readTextOrNull(stateFile) == text) return
         Files.writeAtomic(stateFile, text, OWNER_ONLY)
         if (state.network != network) {
@@ -276,6 +329,57 @@ class TrustedAgent(private val dir: String, private val updateDir: String) {
             changes.trySend(Unit)
         }
     }
+
+    // ------------------------------------------------------------------ certificate
+
+    /**
+     * Keeps the key and the certificate that Traefik serves while the homelab is away. The node
+     * makes the key once and a request for the names of [wanted]. The homelab orders with the
+     * request, so the key stays here.
+     */
+    private fun tls(wanted: Trust.Tls?) {
+        if (wanted == null || wanted.names.isEmpty()) {
+            request = null
+            return
+        }
+        val key = tlsKey()
+        val requestFile = "$dir/tls-request.json"
+        val made = Files.readTextOrNull(requestFile)
+            ?.let { runCatching { JSON.decodeFromString<Trust.Request>(it) }.getOrNull() }
+            ?.takeIf { it.names == wanted.names }
+        request = made ?: Trust.Request(wanted.names, Csr.create(key, wanted.names)).also {
+            Files.writeAtomic(requestFile, JSON.encodeToString(it), OWNER_ONLY)
+        }
+        val certificate = wanted.certificate ?: return
+        val certFile = "${traefik.certs}/$CERT_FILE"
+        if (Files.readTextOrNull(certFile) != certificate) {
+            Files.writeAtomic(certFile, certificate, OWNER_ONLY)
+            // Traefik watches this file and not the certificate, so the hash of the certificate is in it.
+            Files.writeAtomic("${traefik.dynamic}/$TLS_FILE", tlsRoutes(Crypto.fnv64(certificate)))
+            logger.info { "took a certificate for ${wanted.names.size} name(s) from the homelab" }
+        }
+        certificateEnds = X509.validity(certificate)?.notAfter
+    }
+
+    /** The key of the certificate. The first call makes it, and Traefik gets it as a PEM file. */
+    private fun tlsKey(): SigningKey {
+        val file = "$dir/tls.json"
+        if (!Files.exists(file)) Files.writeAtomic(file, JSON.encodeToString(Keys.newSigningKey()), OWNER_ONLY)
+        val key = JSON.decodeFromString<SigningKey>(Files.readText(file))
+        val pem = "${traefik.certs}/$KEY_FILE"
+        if (Files.readTextOrNull(pem) != key.privateKey) Files.writeAtomic(pem, key.privateKey, OWNER_ONLY)
+        return key
+    }
+
+    private fun tlsRoutes(hash: String): String = """
+        |# Managed by HomeGAP: the certificate of this trusted node ($hash).
+        |tls:
+        |  certificates:
+        |    - certFile: $TRAEFIK_CERTS/$CERT_FILE
+        |      keyFile: $TRAEFIK_CERTS/$KEY_FILE
+        |""".trimMargin()
+
+    // ------------------------------------------------------------------ update
 
     /** The images of this stack, from the environment that the stack file gives the agent. */
     private fun running(): TrustedStack.Images? {
@@ -320,5 +424,34 @@ class TrustedAgent(private val dir: String, private val updateDir: String) {
         val HEARD_WITHIN = 40.seconds
         val OWNER_ONLY = "600".toInt(8)
         val JSON = Signed.JSON
+        const val PAGE_FILE = "homegap-page.yml"
+        const val RETRY_AFTER = "30"
+        const val MAX_NAME = 253
+
+        /** The port of the loopback address where the agent serves the page. */
+        const val PAGE_PORT = 8094
+
+        /** Each request that the Traefik of the stack ends TLS for goes to the page of the agent. */
+        val PAGE_ROUTES = """
+            |# Managed by HomeGAP: the page of this trusted node while the homelab is away.
+            |http:
+            |  routers:
+            |    homegap-away:
+            |      entryPoints: [websecure]
+            |      rule: "PathPrefix(`/`)"
+            |      service: homegap-away
+            |      tls: {}
+            |  services:
+            |    homegap-away:
+            |      loadBalancer:
+            |        servers:
+            |          - url: "http://127.0.0.1:$PAGE_PORT"
+            |""".trimMargin()
+        const val CERT_FILE = "trusted.crt"
+        const val KEY_FILE = "trusted.key"
+        const val TLS_FILE = "homegap-tls.yml"
+
+        /** The folder of the certificate as the Traefik of the stack sees it. */
+        const val TRAEFIK_CERTS = "/etc/traefik/certs"
     }
 }

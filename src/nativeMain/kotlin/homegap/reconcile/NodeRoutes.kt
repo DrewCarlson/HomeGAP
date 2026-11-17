@@ -31,9 +31,10 @@ class NodeRoutes(
         val nodeId = node.id
         val content = NodeTemplates.dynamicRoutes(desired)
         val maintenance = MaintenancePage.routes(desired)
+        val standIn = MaintenancePage.trustedRoutes(desired)
         val probes = MaintenancePage.probes(desired)
         val agent = AgentSpec.of(desired).render()
-        val hash = Crypto.fnv64(content + maintenance + probes + agent + certificate?.hash)
+        val hash = Crypto.fnv64(content + maintenance + standIn + probes + agent + certificate?.hash)
         val state = ctx.state.node(nodeId)
         val resend = state.facts[CERT_RESEND] != null && certificate != null
         val lastCheckAt = state.lastCheckAt ?: 0L
@@ -41,7 +42,7 @@ class NodeRoutes(
         val due = state.facts[ROUTES_HASH_FACT] != hash || state.drift.isNotEmpty() || lastCheckAt > routesCheckedAt
         if (!due) return
 
-        val script = routesScript(RouteFiles(content, maintenance, probes, agent), resend)
+        val script = routesScript(RouteFiles(content, Away(maintenance, standIn, probes), agent), resend)
         val output = ctx.ssh.session(node).runScriptOrThrow("routes", script, ROUTES_TIMEOUT_SECONDS)
         if (output.contains("CERTIFICATE installed")) {
             val names = certificate?.names?.size
@@ -60,13 +61,22 @@ class NodeRoutes(
     }
 
     /** The files of a node that change with the services: no container starts again for them. */
-    private class RouteFiles(val routes: String, val maintenance: String, val probes: String, val agent: String)
+    private class RouteFiles(val routes: String, val away: Away, val agent: String)
+
+    /**
+     * The files of the maintenance service: its override, the override for the time that a
+     * trusted node stands in, and what it checks.
+     */
+    private class Away(val routes: String, val trustedRoutes: String, val probes: String)
 
     private fun routesScript(files: RouteFiles, resend: Boolean): String {
         val file = shQuote("$installDir/${NodeTemplates.DYNAMIC_ROUTES}")
         val encoded = Base64.encode(files.routes.encodeToByteArray())
-        val writeMaintenance = SshSession.writeFileSnippet("$installDir/${MaintenancePage.ROUTES}", files.maintenance)
-        val writeProbes = SshSession.writeFileSnippet("$installDir/${MaintenancePage.PROBES}", files.probes)
+        val away = files.away
+        val writeMaintenance = SshSession.writeFileSnippet("$installDir/${MaintenancePage.ROUTES}", away.routes)
+        val trustedFile = "$installDir/${MaintenancePage.TRUSTED_ROUTES}"
+        val writeTrusted = SshSession.writeFileSnippet(trustedFile, away.trustedRoutes)
+        val writeProbes = SshSession.writeFileSnippet("$installDir/${MaintenancePage.PROBES}", away.probes)
         val writeAgent = SshSession.writeFileSnippet("$installDir/${AgentSpec.PATH}", files.agent)
         val maintenanceDir = shQuote("$installDir/${MaintenancePage.DIR}")
         val writeCertificate = certificateScript(resend)
@@ -76,6 +86,7 @@ class NodeRoutes(
             |if ! cmp -s $file.homegap-new $file 2>/dev/null; then chmod 0644 $file.homegap-new; mv -f $file.homegap-new $file; echo 'ROUTES changed'; else rm -f $file.homegap-new; fi
             |hg_own $file
             |$writeMaintenance
+            |$writeTrusted
             |$writeProbes
             |$writeAgent
             |hg_own $maintenanceDir

@@ -59,6 +59,21 @@ object CertNames {
             .distinct()
             .sorted()
 
+    /**
+     * The names on the certificate of a trusted node: each name that the nodes pass through,
+     * and the wildcard of a front door that takes each name under its domain. The trusted node
+     * answers them while the homelab is away.
+     */
+    fun trusted(desired: DesiredState): List<String> {
+        val routes = desired.nodes.values.flatMap { it.sniRoutes }
+        val wildcards = routes.mapNotNull { it.wildcardOf?.lowercase() }.distinct()
+        val exact = routes.flatMap { it.exactHosts }
+            .map { it.lowercase() }
+            .distinct()
+            .filter { name -> wildcards.none { covers(it, name) } }
+        return exact.sorted() + wildcards.sorted().map { "*.$it" }
+    }
+
     /** True if `*.[parent]` matches [name]: exactly one label under [parent]. */
     fun covers(parent: String, name: String): Boolean =
         name.endsWith(".$parent") && '.' !in name.removeSuffix(".$parent")

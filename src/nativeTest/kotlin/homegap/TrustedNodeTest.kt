@@ -1,13 +1,19 @@
 package homegap
 
+import homegap.acme.CertNames
+import homegap.acme.Csr
+import homegap.acme.NodeCertificate
+import homegap.acme.TrustedCertificate
 import homegap.config.AppConfig
 import homegap.config.ConfigLoader
 import homegap.identity.IdentityStore
 import homegap.identity.Keys
 import homegap.identity.Signed
 import homegap.mesh.TunnelCarrier
+import homegap.model.Planner
 import homegap.platform.Crypto
 import homegap.platform.nowMillis
+import homegap.provision.MaintenancePage
 import homegap.provision.Mesh
 import homegap.provision.Trust
 import homegap.reconcile.ReconcileLog
@@ -25,6 +31,10 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -250,9 +260,57 @@ class TrustedNodeTest {
     fun theNamespaceOfATrustedNodeTakesOnlyTheStateOfTheHomelab() {
         val rules = Trust.firewall(network())
         assertContains(rules, "-A HG-IN -i hg-trust -s 10.78.0.1 -p tcp --dport 8093 -j ACCEPT")
+        // A node sends the names that it passes through to the Traefik of the stack.
+        assertContains(rules, "-A HG-IN -i hg-mesh -s 10.77.0.10 -p tcp --dport 443 -j ACCEPT")
         assertContains(rules, "-A HG-IN -j DROP")
         assertContains(rules, "-A HG-FWD -j DROP")
-        assertEquals(1, rules.lines().count { "--dport" in it })
+        assertEquals(2, rules.lines().count { "--dport" in it })
+    }
+
+    @Test
+    fun aNodeSendsItsPassthroughNamesToTheTrustedNodeWhileTheHomelabIsAway() {
+        val git = container("git", "homegap.expose" to "git.test.example.net", "homegap.protocol" to "https")
+        val wiki = container("wiki", "homegap.expose" to "wiki.test.example.net", "homegap.port" to "80")
+        val plan = Planner.plan(testConfig(), listOf(TRAEFIK, git, wiki))
+        val desired = plan.nodes.getValue("na1")
+        // The wildcard of the front door covers the name of the git service.
+        assertEquals(listOf("test.example.net", "*.test.example.net"), CertNames.trusted(plan))
+
+        // With no trusted node, the node closes each connection for a passthrough name.
+        val closed = yamlToJson(MaintenancePage.routes(desired)).jsonObject["tcp"]!!.jsonObject
+        assertContains(closed["services"].toString(), "127.0.0.1:9")
+        assertFalse("trusted" in MaintenancePage.probes(desired))
+        assertFalse("tcp" in MaintenancePage.trustedRoutes(desired))
+
+        val standIn = desired.copy(standIn = "10.77.0.2")
+        val tcp = yamlToJson(MaintenancePage.trustedRoutes(standIn)).jsonObject["tcp"]!!.jsonObject
+        assertContains(tcp["services"].toString(), "10.77.0.2:443")
+        val routers = tcp["routers"]!!.jsonObject
+        assertTrue(routers.values.all { "\"passthrough\":true" in it.toString() }, "the node ends no TLS")
+        // The page of the node for the names that it terminates is the same in both files.
+        val own = yamlToJson(MaintenancePage.routes(desired)).jsonObject["http"]
+        assertEquals(own, yamlToJson(MaintenancePage.trustedRoutes(standIn)).jsonObject["http"])
+        val probe = Json.parseToJsonElement(MaintenancePage.probes(standIn)).jsonObject["trusted"]!!.jsonArray.single()
+        assertEquals("10.77.0.2:443", probe.jsonObject["address"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun theHomelabOrdersACertificateForTheRequestOfTheTrustedNode() {
+        val certificate = TrustedCertificate(tmpPath("trusted-cert"), NodeCertificate(tmpPath("node-cert")))
+        val names = listOf("test.example.net", "*.test.example.net")
+        val request = Trust.Request(names, Csr.create(Keys.newSigningKey(), names))
+        val directory = "https://acme.example/dir"
+        assertEquals("there is no certificate", certificate.due(null, request, directory, nowSeconds = 0))
+        val hash = TrustedCertificate.hashOf(request)
+        val record = TrustedCertificate.Record(names, directory, "cert", notBefore = 0, notAfter = 900, request = hash)
+        assertNull(certificate.due(record, request, directory, nowSeconds = 599))
+        assertEquals("it expires soon", certificate.due(record, request, directory, nowSeconds = 600))
+        val other = Trust.Request(names, Csr.create(Keys.newSigningKey(), names))
+        assertEquals("the trusted node has a new key", certificate.due(record, other, directory, nowSeconds = 0))
+        val more = request.copy(names = names + "git.test.example.net")
+        assertEquals("the names changed", certificate.due(record, more, directory, nowSeconds = 0))
+        // The homelab has no certificate for a request that it did not order for.
+        assertNull(certificate.certificate("guard", request))
     }
 
     @Test

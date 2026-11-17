@@ -39,8 +39,8 @@ if [ "$(state)" != joined ]; then
   guard sh -c "mkdir -p $DIR && cat > $DIR/compose.override.yml" <<'OVERRIDE'
 services:
   homegap-agent:
-    environment: { SSL_CERT_FILE: /certs/trust.pem }
-    volumes: ["/certs:/certs:ro"]
+    environment: { SSL_CERT_FILE: /harness/trust.pem }
+    volumes: ["/certs:/harness:ro"]
 OVERRIDE
   OUTPUT=$(guard sh -c "$COMMAND")
   echo "$OUTPUT" | tail -8
@@ -88,6 +88,52 @@ docker compose exec -T mesh-agent wg show hg-trust endpoints | grep -q '10\.77\.
 echo "--- the namespace of the machine takes only the state of the homelab"
 guard docker exec homegap-trusted-agent iptables -S HG-IN
 guard docker exec homegap-trusted-agent iptables -S HG-IN | grep -q -- '-j DROP' || fail "the firewall of the machine has no drop rule"
+
+echo "--- the homelab orders a certificate with the request of the trusted node (expect issued and installed)"
+until api "$API/trusted" | python3 -c "import json,sys; c=[x for x in json.load(sys.stdin) if x['id']=='guard'][0].get('certificate') or {}; sys.exit(0 if c.get('installed') else 1)"; do sleep 5; done
+api "$API/trusted" | python3 -c "import json,sys; c=[x for x in json.load(sys.stdin) if x['id']=='guard'][0]['certificate']; print(c['state'], c['names'])"
+[ ! -e work/data/acme/trusted-guard.key ] || fail "the homelab holds the key of the trusted node"
+guard sh -c "[ ! -r $DIR/traefik/certs/trusted.key ]" || fail "the user of the machine can read the key"
+
+v() { docker compose exec -T viewer "$@"; }
+get() { v sh -c "curl -sS -v --cacert /certs/trust.pem --resolve $1:443:$2 https://$1/ 2>&1"; }
+# With pipefail, `grep -q` ends the command before it and the pipe fails: these read the full text.
+watch_says() { until docker compose exec -T "node-$1" docker logs --tail 2 homegap-maintenance 2>&1 | grep "$2" >/dev/null; do sleep 3; done; }
+echo "--- the homelab goes away: a passthrough name shows the page with a valid certificate, and the node ends no TLS for it"
+docker compose stop mesh-agent homegap-mesh >/dev/null 2>&1
+for node in na1:172.30.0.10 as1:172.30.0.11; do
+  id=${node%%:*}; ip=${node#*:}
+  watch_says "$id" "the trusted node shows the page"
+  for name in test.example.net media.test.example.net git.test.example.net; do
+    ANSWER=$(get "$name" "$ip")
+    grep -q '< HTTP/2 503' <<<"$ANSWER" || fail "$name through $id is not a 503"
+    grep -q 'issuer: CN=Pebble' <<<"$ANSWER" || fail "$name through $id has no certificate of the ACME server"
+    grep -q 'Served by guard' <<<"$ANSWER" || fail "$name through $id is not the page of the trusted node"
+  done
+  echo "$id: 503 with the certificate of the trusted node for the root, a wildcard name and the git service"
+  OTHERS=$(docker compose exec -T "node-$id" ls /opt/homegap/config/traefik/certs | grep -v '^homegap\.' || true)
+  [ -z "$OTHERS" ] || fail "$id holds another certificate: $OTHERS"
+done
+echo "--- a name that the node terminates keeps the page of the node (expect 503)"
+v sh -c "curl -sS -o /dev/null -w '%{http_code}\n' --cacert /certs/trust.pem --resolve wiki.test.example.net:443:172.30.0.10 https://wiki.test.example.net/"
+
+echo "--- the trusted node goes away too: the node closes the connection, as with no trusted node"
+guard sh -c "cd $DIR && docker compose stop >/dev/null 2>&1"
+watch_says na1 "passthrough names are closed"
+CLOSED=$(get test.example.net 172.30.0.10 || true)
+grep -q '< HTTP' <<<"$CLOSED" && fail "the node answered with neither the homelab nor the trusted node"
+echo "closed"
+
+echo "--- both come back (expect 200 from the homelab)"
+guard sh -c "cd $DIR && docker compose start >/dev/null 2>&1"
+docker compose start homegap-mesh mesh-agent >/dev/null 2>&1
+watch_says na1 "reachable again"
+watch_says as1 "reachable again"
+BACK=$(get test.example.net 172.30.0.10)
+grep '< HTTP/' <<<"$BACK" | tr -d '\r'
+grep -q '< HTTP/2 200' <<<"$BACK" || fail "the homelab does not answer after it came back"
+until api "$API/trusted" | field reachable | grep -qx True; do sleep 3; done
+VIA=$(api "$API/trusted" | field via)
 
 echo "--- the carrier goes away: the tunnel moves to the other node (expect another carrier, then reachable)"
 OTHER=$([ "$VIA" = na1 ] && echo as1 || echo na1)

@@ -9,6 +9,7 @@ import homegap.acme.CertNames
 import homegap.acme.CertProbes
 import homegap.acme.CertificateStatus
 import homegap.acme.NodeCertificate
+import homegap.acme.TrustedCertificate
 import homegap.acme.renewalIsLate
 import homegap.api.*
 import homegap.clients.*
@@ -50,6 +51,7 @@ import homegap.platform.nowMillis
 import homegap.platform.queryNameserver
 import homegap.platform.runCatchingCancellable
 import homegap.provision.NodeTemplates
+import homegap.provision.Trust
 import homegap.speedtest.SpeedTestStore
 import homegap.speedtest.SpeedTestTokens
 import homegap.speedtest.TunnelSpeedTest
@@ -252,7 +254,60 @@ class Controller(
             val slot = known.slot ?: return@mapNotNull null
             Mesh.Peer(node.id, key, Mesh.nodeAddress(cfg.mesh, slot), node.meshEndpoint())
         }
-        return TrustedNodes.Context(cfg, edges, homelabMesh.status()?.trustKey)
+        return TrustedNodes.Context(cfg, edges, homelabMesh.status()?.trustKey, trustTls)
+    }
+
+    private val trustedCert by lazy { TrustedCertificate("${config.dataDir}/acme", nodeCert) }
+
+    /** The names that the nodes pass through, from the last discovery that worked. */
+    private var trustedNames: List<String> = emptyList()
+
+    /** The names and the certificate of each trusted node, from the last pass. */
+    private var trustTls: Map<String, Trust.Tls> = emptyMap()
+
+    /**
+     * The names that each trusted node ends TLS for, with its certificate. A node that has no
+     * certificate for its request gets an order, which runs outside the pass.
+     */
+    private suspend fun trustedTls(ctx: ReconcileContext): Map<String, Trust.Tls> {
+        val cfg = ctx.config
+        val names = trustedNames
+        if (names.isEmpty()) return emptyMap()
+        val bunny = cfg.bunny.apiKey.resolve()?.let { BunnyClient(externalHttp, cfg.bunny.apiUrl, it) }
+        val background = jobScope?.let { scope ->
+            { order: suspend () -> Unit ->
+                scope.launch {
+                    order()
+                    trigger("certificate")
+                }
+                Unit
+            }
+        }
+        return trusted.joined(cfg).associateWith { id ->
+            val wanted = TrustedCertificate.Wanted(names, trusted.request(cfg, id), bunny)
+            Trust.Tls(names, trustedCert.ensure(ctx, id, wanted, background))
+        }
+    }
+
+    private fun trustedCertificateStatus(cfg: AppConfig, id: String): TrustedCertificateDto? {
+        val names = trustTls[id]?.names ?: return null
+        val request = trusted.request(cfg, id)
+        val record = trustedCert.record(id)
+        val issued = trustedCert.certificate(id, request) != null
+        val failed = record?.error != null && request != null && record.failedRequest == TrustedCertificate.hashOf(request)
+        return TrustedCertificateDto(
+            state = when {
+                trustedCert.running(id) -> "ordering"
+                issued -> "issued"
+                request == null -> "waiting"
+                failed -> "failed"
+                else -> "due"
+            },
+            names = names,
+            notAfter = record?.notAfter?.takeIf { issued },
+            installed = issued && trusted.certificateEnds(cfg, id) == record?.notAfter,
+            error = record?.error?.takeIf { failed && !issued },
+        )
     }
 
     /**
@@ -287,6 +342,16 @@ class Controller(
             editConfig { current -> current.copy(trustedNodes = current.trustedNodes.filter { it.id != id }) }
         }
         trusted.forget(trustContext(config), id)
+        // The machine can still hold the key, so its certificate ends now.
+        val cfg = config
+        jobScope?.launch {
+            val revoked = runCatchingCancellable { trustedCert.remove(cfg, id) }.getOrDefault(false)
+            if (revoked) {
+                log.change("certificates", "revoked the certificate of the trusted node", id)
+            } else {
+                log.warn("certificates", "cannot revoke the certificate of the trusted node: it ends by itself", id)
+            }
+        }
         trigger("trusted")
         "Removed the trusted node $id. On the machine, run ~/${TrustedStack.FOLDER}/remove.sh."
     }
@@ -669,11 +734,13 @@ class Controller(
                     if (state.node(id).slot != slot) state.updateNode(id) { it.copy(slot = slot) }
                 }
             }
+            val standIn = trusted.standIn(cfg)
             coroutineScope {
                 cfg.nodes.map { node ->
                     val nodeStarted = nowMillis()
                     async {
-                        val nodePlan = effective.nodes.getValue(node.id).copy(exit = nodeExit(cfg, node.id))
+                        val nodePlan = effective.nodes.getValue(node.id)
+                            .copy(exit = nodeExit(cfg, node.id), standIn = standIn)
                         // A node being provisioned in the background keeps its last observation.
                         fun carryOver() {
                             nodeObs[node.id]?.let { synchronizedPut(obs, node.id, it) }
@@ -778,6 +845,8 @@ class Controller(
                 null
             } else {
                 // A discovery replaces the forwards. The trusted nodes come from the state, in each pass.
+                if (discoveryOk) trustedNames = CertNames.trusted(effective)
+                trustTls = runDomain("certificates", "trusted") { trustedTls(ctx) } ?: trustTls
                 runDomain("trusted", null) { trusted.plan(trustContext(cfg)) }?.let {
                     meshForwards = meshForwards.copy(trust = it)
                 }
@@ -1196,7 +1265,7 @@ class Controller(
             speedRun = speedRun,
             homelabContainers = homelabContainers,
             certificates = certificates,
-            trustedNodes = trusted.status(cfg),
+            trustedNodes = trusted.status(cfg).map { it.copy(certificate = trustedCertificateStatus(cfg, it.id)) },
         ).let { snapshot ->
             snapshot.copy(attention = attentionItems(snapshot, attentionSeen))
         }

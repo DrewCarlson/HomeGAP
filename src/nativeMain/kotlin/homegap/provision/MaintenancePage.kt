@@ -26,8 +26,12 @@ import kotlinx.serialization.json.putJsonObject
  * service removes the file. The service never changes the routing file of HomeGAP, so the
  * override can only add the page.
  *
- * For a passthrough name, the override closes the connection at once and does not end TLS. The
- * browser then shows its error without a wait for a timeout.
+ * For a passthrough name, the node holds no certificate, so it cannot show the page itself.
+ * - With a trusted node that the node reaches, the override sends the stream to the trusted
+ *   node over the mesh. The trusted node ends TLS with its own certificate and answers with the
+ *   page. The node still reads nothing.
+ * - Without one, the override closes the connection at once and does not end TLS. The browser
+ *   then shows its error without a wait for a timeout.
  */
 object MaintenancePage {
     const val SERVICE = "maintenance"
@@ -46,6 +50,13 @@ object MaintenancePage {
     /** Above every other router of the node. */
     private const val PRIORITY = 1_000_000
 
+    /** The override for the time that the node reaches a trusted node and not the homelab. */
+    const val TRUSTED_ROUTES = "$DIR/routes-trusted.yml"
+    private const val TRUSTED_ROUTES_NAME = "routes-trusted.yml"
+
+    /** The port of a trusted node where its Traefik ends TLS for the names that the nodes pass through. */
+    const val STAND_IN_PORT = 443
+
     const val PROBES = "$DIR/probe.json"
     private const val CLOSED_PORT = 9
 
@@ -56,33 +67,43 @@ object MaintenancePage {
 
     /**
      * The targets that the service checks: the port of each resource on the mesh address of the
-     * homelab, with a name to send as SNI. The list is empty if there is nothing to cover.
+     * homelab, with a name to send as SNI. The list is empty if there is nothing to cover. With
+     * a trusted node ([NodeDesired.standIn]), `trusted` has its port, with a name that it serves.
      */
     fun probes(desired: NodeDesired): String = buildJsonObject {
+        val covers = covers(desired)
         putJsonArray("targets") {
-            if (covers(desired)) {
-                for (target in targets(desired)) {
-                    add(
-                        buildJsonObject {
-                            put("address", target.address)
-                            put("sni", target.sni)
-                        },
-                    )
-                }
-            }
+            if (covers) targets(desired).forEach { add(probeJson(it)) }
         }
+        val standIn = standInProbe(desired)
+        if (covers && standIn != null) putJsonArray("trusted") { add(probeJson(standIn)) }
     }.toString() + "\n"
+
+    private fun probeJson(probe: Probe) = buildJsonObject {
+        put("address", probe.address)
+        put("sni", probe.sni)
+    }
+
+    /** The check of the trusted node, or null if the node has none or passes no name through. */
+    private fun standInProbe(desired: NodeDesired): Probe? {
+        val address = desired.standIn ?: return null
+        val sni = passthroughProbes(desired).firstOrNull()?.sni ?: return null
+        return Probe(sni, "$address:$STAND_IN_PORT")
+    }
 
     /** A resource to check: its port on the mesh, with a name for SNI. */
     private class Probe(val sni: String, val address: String)
 
-    private fun targets(desired: NodeDesired): List<Probe> {
-        val passthrough = desired.sniRoutes.mapNotNull { route ->
+    private fun passthroughProbes(desired: NodeDesired): List<Probe> =
+        desired.sniRoutes.mapNotNull { route ->
             val sni = route.exactHosts.firstOrNull { it !in route.excludeHosts }
                 ?: route.wildcardOf?.let { "homegap-probe.$it" }
             val address = desired.meshTarget(route)?.address
             if (sni != null && address != null) Probe(sni, address) else null
         }
+
+    private fun targets(desired: NodeDesired): List<Probe> {
+        val passthrough = passthroughProbes(desired)
         val terminated = desired.httpResources
             .filter { it.ssl && it.fullDomain != null }
             .mapNotNull { resource ->
@@ -97,8 +118,12 @@ object MaintenancePage {
         return hasNames && targets(desired).isNotEmpty()
     }
 
-    /** The Traefik override, or an empty file if there is nothing to cover. */
-    fun routes(desired: NodeDesired): String {
+    /**
+     * The Traefik override, or an empty file if there is nothing to cover. With [standIn], the
+     * mesh address of a trusted node, a passthrough name goes there. Without it, the node closes
+     * the connection.
+     */
+    fun routes(desired: NodeDesired, standIn: String? = null): String {
         val hosts = desired.maintenanceHosts
         if (!covers(desired)) return NOTHING_TO_COVER
         val passthrough = desired.sniRoutes.filter { desired.meshTarget(it) != null }
@@ -107,11 +132,17 @@ object MaintenancePage {
                 putJsonObject("http") { putPageRoute(pageRule(desired)) }
             }
             if (passthrough.isNotEmpty()) {
-                putJsonObject("tcp") { putUnreachableRoutes(passthrough) }
+                // Nothing listens on the closed port, so Traefik closes the connection of the viewer.
+                val server = standIn?.let { "$it:$STAND_IN_PORT" } ?: "127.0.0.1:$CLOSED_PORT"
+                putJsonObject("tcp") { putAwayRoutes(passthrough, server) }
             }
         }
         return YamlEmitter.emit(root, ROUTES_HEADER)
     }
+
+    /** The override that sends each passthrough name to the trusted node of [desired], or an empty file with none. */
+    fun trustedRoutes(desired: NodeDesired): String =
+        desired.standIn?.let { routes(desired, it) } ?: NOTHING_TO_COVER
 
     /** The rule for the names that get the page. */
     private fun pageRule(desired: NodeDesired): String {
@@ -145,8 +176,8 @@ object MaintenancePage {
         }
     }
 
-    /** The TCP routers that close each connection for a passthrough name. */
-    private fun JsonObjectBuilder.putUnreachableRoutes(passthrough: List<SniRoute>) {
+    /** The TCP routers that send each passthrough name to [server] while the homelab is away. */
+    private fun JsonObjectBuilder.putAwayRoutes(passthrough: List<SniRoute>, server: String) {
         putJsonObject("routers") {
             for (route in passthrough) {
                 putJsonObject("${route.name}-unreachable") {
@@ -160,8 +191,7 @@ object MaintenancePage {
             }
         }
         putJsonObject("services") {
-            // Nothing listens on this port, so Traefik closes the connection of the viewer.
-            putJsonObject("homegap-unreachable") { putLoadBalancer("address", "127.0.0.1:$CLOSED_PORT") }
+            putJsonObject("homegap-unreachable") { putLoadBalancer("address", server) }
         }
     }
 
@@ -217,15 +247,15 @@ object MaintenancePage {
         |    with concurrent.futures.ThreadPoolExecutor(len(checks)) as pool:
         |        return any(pool.map(lambda c: handshake(*c), checks))
         |
-        |def activate():
+        |def activate(source):
         |    tmp = ACTIVE + ".tmp"
-        |    shutil.copyfile(os.path.join(DIR, "routes.yml"), tmp)
+        |    shutil.copyfile(os.path.join(DIR, source), tmp)
         |    os.replace(tmp, ACTIVE)
         |
-        |def current():
-        |    # True if Traefik has the routes that HomeGAP wrote last.
+        |def current(source):
+        |    # True if Traefik has the routes of the source file that HomeGAP wrote last.
         |    try:
-        |        with open(ACTIVE, "rb") as a, open(os.path.join(DIR, "routes.yml"), "rb") as b:
+        |        with open(ACTIVE, "rb") as a, open(os.path.join(DIR, source), "rb") as b:
         |            return a.read() == b.read()
         |    except OSError:
         |        return False
@@ -239,25 +269,43 @@ object MaintenancePage {
         |def watch():
         |    down = os.path.exists(ACTIVE)
         |    fails = oks = 0
+        |    # The trusted node shows the page for the names that this node passes through.
+        |    stand_in = current("$$TRUSTED_ROUTES_NAME")
+        |    stand_fails = stand_oks = 0
         |    while True:
         |        try:
-        |            targets = load("probe.json", {}).get("targets", [])
+        |            probe = load("probe.json", {})
+        |            targets = probe.get("targets", [])
+        |            trusted = probe.get("trusted", [])
         |            up = homelab_up(targets) if targets else True
+        |            # The trusted node matters only while the homelab does not answer.
+        |            if trusted and (down or not up):
+        |                answers = homelab_up(trusted)
+        |                stand_fails, stand_oks = (0, stand_oks + 1) if answers else (stand_fails + 1, 0)
+        |                if not stand_in and stand_oks >= UP_AFTER:
+        |                    stand_in = True
+        |                elif stand_in and stand_fails >= DOWN_AFTER:
+        |                    stand_in = False
+        |            elif not trusted:
+        |                stand_in = False
         |        except Exception as e:
         |            # A probe file that this version cannot read must not stop the watch.
         |            log(f"could not check the homelab: {e}")
         |            time.sleep(INTERVAL)
         |            continue
         |        fails, oks = (0, oks + 1) if up else (fails + 1, 0)
+        |        source = "$$TRUSTED_ROUTES_NAME" if stand_in else "routes.yml"
+        |        where = "the trusted node shows the page for the passthrough names" if stand_in else "passthrough names are closed"
         |        try:
         |            if not down and fails >= DOWN_AFTER:
-        |                activate(); down = True
-        |                log("homelab unreachable: showing the maintenance page")
+        |                activate(source); down = True
+        |                log(f"homelab unreachable: showing the maintenance page ({where})")
         |            elif down and oks >= UP_AFTER:
         |                deactivate(); down = False
         |                log("homelab reachable again: maintenance page removed")
-        |            elif down and not current():
-        |                activate()
+        |            elif down and not current(source):
+        |                activate(source)
+        |                log(f"homelab still unreachable: {where}")
         |        except OSError as e:
         |            log(f"could not update {ACTIVE}: {e}")
         |        time.sleep(INTERVAL)

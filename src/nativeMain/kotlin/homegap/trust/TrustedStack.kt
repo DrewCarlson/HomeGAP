@@ -200,7 +200,6 @@ object TrustedStack {
         |[ ! -e "$DIR/compose.yml" ] || fail "$DIR already has a trusted node. Run $DIR/remove.sh first."
         |
         |mkdir -p "$DIR/state" "$DIR/update" "$DIR/traefik/dynamic" "$DIR/traefik/certs"
-        |chmod 0700 "$DIR/traefik/certs"
         |for file in $$files; do
         |  curl -fsSL "$BASE/$file" -o "$DIR/$file.new" \
         |    || fail "cannot download $file. The invite is used or older than a day: ask for a new one."

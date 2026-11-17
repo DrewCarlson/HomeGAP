@@ -74,6 +74,23 @@ data class TrustedNodeDto(
     val outOfDate: Boolean = false,
     /** True if the machine brings the stack up to date by itself. If not, its owner runs `update.sh`. */
     val updateService: Boolean = false,
+    /** The certificate of the node for the names that the nodes pass through. Null with no such name. */
+    val certificate: TrustedCertificateDto? = null,
+)
+
+/**
+ * The certificate of a trusted node. [state] is `waiting` (the node made no request yet),
+ * `ordering`, `issued`, `failed` or `due`. The key is on the trusted node only.
+ */
+@Serializable
+data class TrustedCertificateDto(
+    val state: String,
+    val names: List<String> = emptyList(),
+    /** The end of the certificate that the homelab ordered (epoch s). */
+    val notAfter: Long? = null,
+    /** True if the node serves that certificate. */
+    val installed: Boolean = false,
+    val error: String? = null,
 )
 
 /** A machine that asked to join as a trusted node: the time, its address and the check code of its keys. */

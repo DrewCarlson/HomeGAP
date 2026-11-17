@@ -126,7 +126,8 @@ fun main(args: Array<String>) {
             "trusted-node" -> TrustedCommand(ConfigLoader.load(configPath), line.rest).run()
             "trusted-agent" -> runBlocking {
                 val state = line.option("--dir") ?: TrustedStack.STATE_MOUNT
-                TrustedAgent(state, line.option("--update") ?: TrustedStack.UPDATE_MOUNT).run()
+                val traefik = TrustedAgent.Traefik(TrustedStack.DYNAMIC_MOUNT, TrustedStack.CERTS_MOUNT)
+                TrustedAgent(state, line.option("--update") ?: TrustedStack.UPDATE_MOUNT, traefik).run()
             }
             "mesh" -> {
                 val dir = line.option("--dir") ?: SharedDirs.mesh(DEFAULT_DATA_DIR)

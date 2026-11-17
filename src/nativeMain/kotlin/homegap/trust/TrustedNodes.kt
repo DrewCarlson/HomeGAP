@@ -42,7 +42,13 @@ class TrustedNodes(
      * ([edges]) and the WireGuard key of the homelab for the tunnel ([homelabKey], null before
      * the mesh agent made it).
      */
-    class Context(val cfg: AppConfig, val edges: List<Mesh.Peer>, val homelabKey: String?)
+    class Context(
+        val cfg: AppConfig,
+        val edges: List<Mesh.Peer>,
+        val homelabKey: String?,
+        /** The names and the certificate of each trusted node, by its id. */
+        val tls: Map<String, Trust.Tls> = emptyMap(),
+    )
 
     /** The address of the join, and true if no node can read what goes through it. */
     class JoinAddress(val base: String, val private: Boolean)
@@ -136,7 +142,7 @@ class TrustedNodes(
         }
         val home = joined.mapNotNull { (id, node) ->
             val network = network(ctx, id, node) ?: return@mapNotNull null
-            val text = Signed.JSON.encodeToString(Trust.State(network, VERSION, images(ctx.cfg)))
+            val text = Signed.JSON.encodeToString(Trust.State(network, VERSION, images(ctx.cfg), ctx.tls[id]))
             node.keys?.let { Trust.HomePeer(id, it.trust, network.trustAddress, text) }
         }
         return Trust.Plan(
@@ -181,6 +187,27 @@ class TrustedNodes(
         }
         Joins.writeBook(ctx.cfg.identityDir, JoinBook(nodes.values.mapNotNull { it.invite }, answers.toMap()))
     }
+
+    /** The trusted nodes that joined and that the config has. */
+    fun joined(cfg: AppConfig): List<String> =
+        state.snapshot().trusted.filter { (id, node) -> node.keys != null && cfg.trustedNode(id) != null }.keys.sorted()
+
+    /**
+     * The mesh address of the trusted node that the nodes send their passthrough names to while
+     * the homelab is away: the first node that serves a certificate. Null with none.
+     */
+    fun standIn(cfg: AppConfig): String? {
+        val reached = reached(cfg)
+        val stored = state.snapshot().trusted
+        val ready = joined(cfg).firstOrNull { reached[it]?.status?.certificateEnds != null } ?: return null
+        return stored[ready]?.let { Trust.meshAddress(cfg.mesh, it.slot) }
+    }
+
+    /** The request of the node [id] for its certificate, from its last answer. */
+    fun request(cfg: AppConfig, id: String): Trust.Request? = reached(cfg)[id]?.status?.request
+
+    /** The end of the certificate that the node [id] serves (epoch s), from its last answer. */
+    fun certificateEnds(cfg: AppConfig, id: String): Long? = reached(cfg)[id]?.status?.certificateEnds
 
     /** Each trusted node of the config, and each one that only the state has, for the dashboard. */
     fun status(cfg: AppConfig): List<TrustedNodeDto> {

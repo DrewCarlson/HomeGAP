@@ -59,7 +59,7 @@ class NodeCertificate(private val dir: String, private val lego: String = env("H
     private val metaFile = "$dir/node-cert.json"
     private val certFile = "$dir/node.crt"
     private val keyFile = "$dir/node.key"
-    private val store = "$dir/lego"
+    internal val store = "$dir/lego"
     private val domain = "certificates"
 
     /** The state of the order and the last orders. */
@@ -400,6 +400,10 @@ class NodeCertificate(private val dir: String, private val lego: String = env("H
             log.warn(domain, "cannot revoke the old certificate of the nodes: $detail")
         }
     }
+
+    /** The start of a call of Lego with the ACME account of HomeGAP. */
+    internal fun lego(config: AppConfig, directory: String, vararg command: String): List<String> =
+        account(config, directory, *command)
 
     private fun account(config: AppConfig, directory: String, vararg command: String): List<String> = buildList {
         add(lego)

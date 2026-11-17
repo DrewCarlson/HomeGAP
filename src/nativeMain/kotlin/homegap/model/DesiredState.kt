@@ -88,6 +88,11 @@ data class NodeDesired(
     val meshHome: String? = null,
     /** The exit of the node for the devices of the VPN, or null if the node is no exit. */
     val exit: Mesh.NodeExit? = null,
+    /**
+     * The mesh address of the trusted node that shows the maintenance page for the names that
+     * this node passes through, or null with none.
+     */
+    val standIn: String? = null,
 ) {
     val id: String get() = node.id
 

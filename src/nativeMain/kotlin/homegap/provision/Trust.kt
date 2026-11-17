@@ -77,7 +77,20 @@ object Trust {
         val version: String = "",
         /** The images that the stack of the node must run. With null, the homelab asks for no change. */
         val images: TrustedStack.Images? = null,
+        /** The names that the node ends TLS for while the homelab is away, and its certificate. */
+        val tls: Tls? = null,
     )
+
+    /**
+     * The [names] that a trusted node needs a certificate for, and the [certificate] that the
+     * homelab ordered for them (PEM, with the chain), or null before the first order.
+     */
+    @Serializable
+    data class Tls(val names: List<String>, val certificate: String? = null)
+
+    /** The request of a trusted node for a certificate with [names] (PEM). The node made it with its own key. */
+    @Serializable
+    data class Request(val names: List<String>, val pem: String)
 
     /** The link of a trusted node to one node: the time of the last WireGuard handshake (epoch s, 0 = never). */
     @Serializable
@@ -95,6 +108,10 @@ object Trust {
         /** The images that the stack runs, and true if the machine brings the stack up to date by itself. */
         val images: TrustedStack.Images? = null,
         val updateService: Boolean = false,
+        /** The request for the certificate that the homelab asked for. */
+        val request: Request? = null,
+        /** The end of the certificate that the node serves (epoch s), or null with none. */
+        val certificateEnds: Long? = null,
     )
 
     /** A trusted node as the mesh agent of the homelab needs it. [state] is the text to send it. */
@@ -165,8 +182,9 @@ object Trust {
 
     /**
      * The firewall of the network namespace of a trusted node, as input for
-     * `iptables-restore --noflush`. Nothing comes in from the network of the machine, and from
-     * the mesh only answers. From the tunnel comes only the state of the homelab. The namespace
+     * `iptables-restore --noflush`. Nothing comes in from the network of the machine. From the
+     * mesh come answers, and the streams that a node sends to the Traefik of the stack while the
+     * homelab is away. From the tunnel comes only the state of the homelab. The namespace
      * forwards nothing.
      */
     fun firewall(network: Network): String = buildString {
@@ -178,6 +196,11 @@ object Trust {
         appendLine("-A HG-IN -i ${Mesh.INTERFACE} -p icmp -j ACCEPT")
         appendLine("-A HG-IN -i $INTERFACE -p icmp -j ACCEPT")
         appendLine("-A HG-IN -i $INTERFACE -s ${network.homelabTrust} -p tcp --dport $AGENT_PORT -j ACCEPT")
+        // A node sends the names that it passes through here while it does not reach the homelab.
+        for (edge in network.edges.sortedBy { it.address }) {
+            val stream = "-i ${Mesh.INTERFACE} -s ${edge.address} -p tcp --dport ${MaintenancePage.STAND_IN_PORT}"
+            appendLine("-A HG-IN $stream -j ACCEPT")
+        }
         appendLine("-A HG-IN -j DROP")
         appendLine("-A HG-FWD -j DROP")
         appendLine("COMMIT")
