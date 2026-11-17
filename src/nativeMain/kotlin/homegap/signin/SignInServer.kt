@@ -47,6 +47,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -70,6 +71,8 @@ class SignInServer(
         val vpn: VpnConfig = VpnConfig(),
         /** The folder shared with the VPN peer, and the name that the devices connect to. With null, no VPN. */
         val tunnel: Pair<String, String>? = null,
+        /** How long the server holds the join request of a trusted node while the owner has not answered. */
+        val joinHold: Duration = JoinRoutes.HOLD,
     )
 
     /**
@@ -111,6 +114,9 @@ class SignInServer(
     private val appApi = AppApi(signIn, devices, gateway)
     private val control = ControlSocket(signIn, devices, gateway, vpn.utilitySubnet)
 
+    /** The join of a trusted node. Only the sign-in of the homelab has it. */
+    private val joins = if (role.ownSessions) null else JoinRoutes(dir, identityDir, setup.joinHold)
+
     init {
         // The orchestrator reads the public key here and puts it in the directory.
         Files.writeAtomic("$dir/${SignIn.PUBLIC_KEY_FILE}", signIn.publicKey + "\n")
@@ -134,6 +140,7 @@ class SignInServer(
 
     /** Takes the directory of [identityDir] if the homelab signed it and it is not older than the current one. */
     fun reload() {
+        joins?.reload()
         val key = Files.readTextOrNull("$identityDir/${IdentityStore.PUBLIC_KEY_FILE}")?.trim()
         val text = Files.readTextOrNull("$identityDir/${IdentityStore.DIRECTORY_FILE}")
         if (key == null || text == null) return
@@ -186,6 +193,7 @@ class SignInServer(
                     call.answer(JsonNull)
                 }
             }
+            joins?.init(this)
             get("/auth/login/device") { call.showForm() }
             post("/auth/login/device") { call.submitForm() }
             get("/auth/oidc/start") { call.startProvider() }

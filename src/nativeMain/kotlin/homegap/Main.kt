@@ -19,7 +19,14 @@ import homegap.node.NodeAgent
 import homegap.platform.Files
 import homegap.platform.env
 import homegap.provision.NodeSecrets
+import homegap.config.signInDir
+import homegap.platform.runCatchingCancellable
+import homegap.platform.watchDirectory
 import homegap.signin.Oidc
+import homegap.trust.Joins
+import homegap.trust.TrustedAgent
+import homegap.trust.TrustedCommand
+import homegap.trust.TrustedStack
 import homegap.signin.SignInPage
 import homegap.signin.SignInServer
 import homegap.provision.NodeTemplates
@@ -80,6 +87,9 @@ Usage:
                                                        Run the public sign-in of the homelab
   homegap user list | add EMAIL [--name NAME] [--role ROLE]... | password EMAIL | block EMAIL | unblock EMAIL | remove EMAIL
                                                        Manage the users of HomeGAP's own sign-in
+  homegap trusted-node list | invite ID | accept ID | decline ID | remove ID
+                                                       Manage the trusted nodes (machines that stand in for the homelab)
+  homegap trusted-agent [--dir PATH] [--update PATH]   Run the agent of a trusted node (on that machine)
   homegap init [--dir PATH] [--yes] [--refresh]        Write the files of the homelab stack to a folder (default /work)
   homegap version
 
@@ -113,6 +123,11 @@ fun main(args: Array<String>) {
             "sign-in" -> runSignIn(configPath, line)
             "machine" -> MachineCommand(ConfigLoader.load(configPath), line.rest).run()
             "user" -> UserCommand(ConfigLoader.load(configPath), line.rest).run()
+            "trusted-node" -> TrustedCommand(ConfigLoader.load(configPath), line.rest).run()
+            "trusted-agent" -> runBlocking {
+                val state = line.option("--dir") ?: TrustedStack.STATE_MOUNT
+                TrustedAgent(state, line.option("--update") ?: TrustedStack.UPDATE_MOUNT).run()
+            }
             "mesh" -> {
                 val dir = line.option("--dir") ?: SharedDirs.mesh(DEFAULT_DATA_DIR)
                 runMesh(sharedDir(dir, folder = "data/mesh", other = "orchestrator"))
@@ -270,6 +285,13 @@ private fun runController(configPath: String, dryRun: Boolean, once: Boolean) = 
     if (!once) {
         launch { graph.issuerWatch.run() }
         launch { graph.providerUsersWatch.run() }
+        // A machine that asks to join as a trusted node: the sign-in writes its request.
+        launch {
+            watchDirectory(config.signInDir) { it == Joins.REQUESTS_FILE }.collect {
+                runCatchingCancellable { controller.takeJoinRequests() }
+                    .onFailure { logger.error { "cannot take the join requests: ${it.message}" } }
+            }
+        }
         graph.dashboard.start(config.dashboard.host, config.dashboard.port)
         logger.info { "dashboard listening on ${config.dashboard.bind}" }
         graph.dashboardAuth.generatedFile?.let { file ->

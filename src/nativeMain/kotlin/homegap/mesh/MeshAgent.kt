@@ -8,6 +8,7 @@ import homegap.platform.nowMillis
 import homegap.platform.runCatchingCancellable
 import homegap.platform.watchDirectory
 import homegap.provision.Mesh
+import homegap.provision.Trust
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -54,6 +55,11 @@ class MeshAgent(private val dir: String, private val vpnDir: String) {
     private var livenessPort: Int? = null
     private var vpnStatus: Mesh.VpnStatus? = null
     private var vpnStatusText: String? = null
+    private val trustKeyFile = "$dir/${Trust.INTERFACE}.key"
+    private val trustStatusFile = "$dir/${Trust.STATUS_FILE}"
+    private var trustKey: String? = null
+    private var reached = emptyMap<String, Trust.Reached>()
+    private var reachedText: String? = null
     private val http = HttpClient(CIO) {
         install(HttpTimeout) { requestTimeoutMillis = PUSH_TIMEOUT_MS }
         expectSuccess = false
@@ -82,6 +88,9 @@ class MeshAgent(private val dir: String, private val vpnDir: String) {
             if (text != null && spec == null) {
                 error = "the mesh description $specFile is not readable"
             }
+            if (trustKey == null) {
+                runCatchingCancellable { trustKey = WireGuard.publicKey(WireGuard.privateKey(trustKeyFile)) }
+            }
             if (spec != null && key.isSuccess) {
                 val peersText = Files.readTextOrNull(vpnPeersFile).orEmpty()
                 val vpnPeers = vpnPeers(spec, peersText)
@@ -101,6 +110,7 @@ class MeshAgent(private val dir: String, private val vpnDir: String) {
                     appliedAt = nowMillis()
                 }
                 if (error == null) reportVpn(pushExits(spec, vpnPeers))
+                if (error == null) reportTrusted(spec.trust)
             }
             val problem = key.exceptionOrNull()?.message ?: error
             if (problem != null && problem != reported) {
@@ -113,6 +123,7 @@ class MeshAgent(private val dir: String, private val vpnDir: String) {
                 peers = if (applied != null) peers() else null,
                 error = problem,
                 at = nowMillis(),
+                trustKey = trustKey,
             )
             // The orchestrator is a different user, and the status holds no secret.
             runCatchingCancellable { Files.writeAtomic(statusFile, json.encodeToString(status), READABLE) }
@@ -163,6 +174,47 @@ class MeshAgent(private val dir: String, private val vpnDir: String) {
         }
         check(run("ip", "link", "set", Mesh.INTERFACE, "up").ok) { "could not bring ${Mesh.INTERFACE} up" }
         applyVpn(spec.vpn, vpnPeers)
+        applyTrust(spec.trust)
+    }
+
+    /** Brings the tunnel to the trusted nodes to [trust]. With null, the namespace has no such interface. */
+    private suspend fun applyTrust(trust: Trust.HomeSpec?) {
+        if (trust == null) {
+            WireGuard.remove(Trust.INTERFACE)
+            return
+        }
+        val peers = trust.peers.map { Trust.Peer(it.publicKey, it.address) }
+        val address = "${trust.address}/${trust.subnet.substringAfter('/')}"
+        val link = WireGuard.Link(Trust.INTERFACE, "$dir/${Trust.INTERFACE}.conf", address, Trust.MTU)
+        WireGuard.apply(link, Trust.config(WireGuard.privateKey(trustKeyFile), trust.port, peers))
+    }
+
+    /**
+     * Sends each trusted node its state through the tunnel, and tells the orchestrator what each
+     * one answered. A node that does not answer keeps its last answer, with the error.
+     */
+    private suspend fun reportTrusted(trust: Trust.HomeSpec?) {
+        val peers = trust?.peers.orEmpty()
+        val answers = coroutineScope {
+            peers.map { peer -> async { peer.id to runCatchingCancellable { pushState(peer) } } }.awaitAll()
+        }
+        reached = answers.associate { (id, answer) ->
+            val last = reached[id] ?: Trust.Reached()
+            id to when (val status = answer.getOrNull()) {
+                null -> last.copy(error = answer.exceptionOrNull()?.message ?: "no answer")
+                else -> Trust.Reached(status, nowMillis())
+            }
+        }
+        val text = json.encodeToString(reached)
+        if (text == reachedText) return
+        runCatchingCancellable { Files.writeAtomic(trustStatusFile, text, READABLE) }.onSuccess { reachedText = text }
+    }
+
+    private suspend fun pushState(peer: Trust.HomePeer): Trust.Status {
+        @Suppress("HttpUrlsUsage") // WireGuard of the tunnel encrypts the call.
+        val response = http.put("http://${peer.address}:${Trust.AGENT_PORT}${Trust.STATE_PATH}") { setBody(peer.state) }
+        check(response.status.isSuccess()) { "status ${response.status.value}" }
+        return json.decodeFromString<Trust.Status>(response.bodyAsText())
     }
 
     /**

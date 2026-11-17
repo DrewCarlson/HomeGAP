@@ -17,6 +17,7 @@ import homegap.config.AppConfig
 import homegap.config.ConfigLoader
 import homegap.config.GeoLocation
 import homegap.config.NodeConfig
+import homegap.config.TrustedNodeConfig
 import homegap.config.meshDir
 import homegap.config.parseDuration
 import homegap.config.sharedDirProblems
@@ -56,6 +57,8 @@ import homegap.speedtest.newResultId
 import homegap.state.ControllerState
 import homegap.state.NodeState
 import homegap.state.StateStore
+import homegap.trust.TrustedNodes
+import homegap.trust.TrustedStack
 import io.ktor.client.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -235,7 +238,61 @@ class Controller(
             utilitySubnet = cfg.vpn.utilitySubnet,
         )
     }
-    private val meshRec by lazy { MeshReconciler(HomelabMesh(config.meshDir)) }
+    private val homelabMesh by lazy { HomelabMesh(config.meshDir) }
+    private val meshRec by lazy { MeshReconciler(homelabMesh) }
+
+    /** The trusted nodes: their invites, their joins and their place in the mesh. */
+    private val trusted = TrustedNodes(state, identity, log)
+
+    /** What a call for the trusted nodes needs: the nodes as peers, and the key of the homelab for the tunnel. */
+    private fun trustContext(cfg: AppConfig): TrustedNodes.Context {
+        val edges = activeNodes(cfg).mapNotNull { node ->
+            val known = state.node(node.id)
+            val key = known.meshPublicKey ?: return@mapNotNull null
+            val slot = known.slot ?: return@mapNotNull null
+            Mesh.Peer(node.id, key, Mesh.nodeAddress(cfg.mesh, slot), node.meshEndpoint())
+        }
+        return TrustedNodes.Context(cfg, edges, homelabMesh.status()?.trustKey)
+    }
+
+    /**
+     * Makes an invite for the trusted node [id]. A node that the config does not have yet goes
+     * into the config first.
+     */
+    suspend fun inviteTrusted(id: String): TrustedInviteResponse = onLoop {
+        val address = checkNotNull(TrustedNodes.joinAddress(config, desired)) {
+            "the join needs a public name: set sign_in.url or sign_in.join_host"
+        }
+        if (config.trustedNode(id) == null) {
+            editConfig { it.copy(trustedNodes = it.trustedNodes + TrustedNodeConfig(id)) }
+        }
+        val invited = trusted.invite(trustContext(config), id, address)
+        val note = when {
+            address.private -> "The nodes pass the join through to the homelab. No node can read it."
+            else -> "A node ends TLS for the join, so it can read the request. Compare the check code before you accept."
+        }
+        val message = "Invite for $id made. Run the command on the machine in the next 24 hours."
+        TrustedInviteResponse(message, TrustedStack.command(invited.invite, invited.token), invited.invite.expiresAt, note)
+    }
+
+    suspend fun acceptTrusted(id: String): String = onLoop {
+        trusted.accept(trustContext(config), id).also { trigger("trusted") }
+    }
+
+    suspend fun declineTrusted(id: String): String = onLoop { trusted.decline(trustContext(config), id) }
+
+    /** Removes the trusted node [id] from the config and forgets its keys. */
+    suspend fun removeTrusted(id: String): String = onLoop {
+        if (config.trustedNode(id) != null) {
+            editConfig { current -> current.copy(trustedNodes = current.trustedNodes.filter { it.id != id }) }
+        }
+        trusted.forget(trustContext(config), id)
+        trigger("trusted")
+        "Removed the trusted node $id. On the machine, run ~/${TrustedStack.FOLDER}/remove.sh."
+    }
+
+    /** Takes the join requests that the sign-in wrote. */
+    suspend fun takeJoinRequests() = onLoop { trusted.takeRequests(config) }
 
     @Volatile private var meshStatus: MeshStatusDto? = null
     private val nodeCert by lazy {
@@ -552,7 +609,9 @@ class Controller(
                 val access = vpnAccess(cfg)
                 identity.setVpnAccess(access)
                 identity.setNodeNames(nodeNames(plan))
-                meshForwards = MeshForwards.of(plan, containers).withVpn(cfg.vpn, privateTargets, resources, access)
+                meshForwards = MeshForwards.of(plan, containers)
+                    .withVpn(cfg.vpn, privateTargets, resources, access)
+                    .copy(trust = meshForwards.trust)
                 meshForwards.unknown.forEach { log.warn("mesh", "no address for the target $it: its ports are closed") }
                 clientAddressIssues = clientAddressIssues(plan, containers)
                 unreachable.forEach {
@@ -718,6 +777,10 @@ class Controller(
             meshStatus = if (dryRun) {
                 null
             } else {
+                // A discovery replaces the forwards. The trusted nodes come from the state, in each pass.
+                runDomain("trusted", null) { trusted.plan(trustContext(cfg)) }?.let {
+                    meshForwards = meshForwards.copy(trust = it)
+                }
                 runDomain("mesh", null) {
                     meshRec.reconcile(ctx, activeNodes(cfg), knownNodeSlots(), meshForwards)
                 } ?: meshStatus
@@ -1133,6 +1196,7 @@ class Controller(
             speedRun = speedRun,
             homelabContainers = homelabContainers,
             certificates = certificates,
+            trustedNodes = trusted.status(cfg),
         ).let { snapshot ->
             snapshot.copy(attention = attentionItems(snapshot, attentionSeen))
         }

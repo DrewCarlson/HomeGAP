@@ -1,0 +1,185 @@
+package homegap.provision
+
+import homegap.config.MeshConfig
+import homegap.trust.TrustedStack
+import kotlinx.serialization.Serializable
+
+/**
+ * The trusted nodes on the networks of HomeGAP.
+ *
+ * - A trusted node is a member of the mesh with no endpoint: it connects out to each node, as
+ *   the homelab does. Its mesh address is host `2 + slot` of the mesh subnet.
+ * - The homelab and a trusted node cannot reach each other directly. A second WireGuard tunnel
+ *   between the two ([INTERFACE]) goes through a node: the trusted node sends the packets of
+ *   the tunnel to the mesh address of a node, and that node sends them on to the homelab. The
+ *   node cannot read them. The trusted node selects the node, and the homelab answers through
+ *   the node that the last packet came through.
+ * - Each trusted node makes its own keys. The private keys stay on it.
+ */
+object Trust {
+    const val INTERFACE = "hg-trust"
+
+    /** The number of trusted nodes that this version takes. The formats hold a list. */
+    const val MAX_NODES = 1
+
+    /** The TCP port of the tunnel address of a trusted node where its agent takes its state. */
+    const val AGENT_PORT = 8093
+    const val STATE_PATH = "/state"
+
+    /** The tunnel is inside the mesh, so its packets are smaller. */
+    const val MTU = 1340
+
+    /** The file that the mesh agent of the homelab writes: what each trusted node answered. */
+    const val STATUS_FILE = "trusted.json"
+
+    private const val HOMELAB_HOST = 1
+    private const val NODE_HOST_BASE = 2
+    private const val KEEPALIVE_SECONDS = 25
+
+    /** The address of the homelab in the tunnel. */
+    fun homelabAddress(mesh: MeshConfig): String = Mesh.parseSubnet(mesh.trustSubnet).host(HOMELAB_HOST)
+
+    /** The address of the trusted node with [slot] in the tunnel. */
+    fun nodeAddress(mesh: MeshConfig, slot: Int): String = Mesh.parseSubnet(mesh.trustSubnet).host(NODE_HOST_BASE + slot)
+
+    /** The mesh address of the trusted node with [slot]. The nodes start at host 10. */
+    fun meshAddress(mesh: MeshConfig, slot: Int): String = Mesh.parseSubnet(mesh.subnet).host(NODE_HOST_BASE + slot)
+
+    /** The public halves of the keys that a trusted node made: two for WireGuard and one for signatures. */
+    @Serializable
+    data class Keys(val mesh: String, val trust: String, val signing: String)
+
+    /**
+     * Where the trusted node [node] is on the mesh and in the tunnel. The homelab signs it for
+     * the join, and sends it again in each state.
+     */
+    @Serializable
+    data class Network(
+        val node: String,
+        val meshSubnet: String,
+        val meshPort: Int,
+        val meshAddress: String,
+        /** The nodes, each with its endpoint. */
+        val edges: List<Mesh.Peer>,
+        val trustSubnet: String,
+        val trustPort: Int,
+        val trustAddress: String,
+        /** The address and the WireGuard key of the homelab in the tunnel. */
+        val homelabTrust: String,
+        val homelabKey: String,
+    )
+
+    /** What the homelab sends a trusted node through the tunnel, in full each time. */
+    @Serializable
+    data class State(
+        val network: Network,
+        /** The version of HomeGAP on the homelab. */
+        val version: String = "",
+        /** The images that the stack of the node must run. With null, the homelab asks for no change. */
+        val images: TrustedStack.Images? = null,
+    )
+
+    /** The link of a trusted node to one node: the time of the last WireGuard handshake (epoch s, 0 = never). */
+    @Serializable
+    data class Link(val id: String, val handshakeAt: Long)
+
+    /** What a trusted node answers after it took a state. */
+    @Serializable
+    data class Status(
+        val node: String,
+        val version: String,
+        val keys: Keys,
+        /** The node that carries the tunnel to the homelab now. */
+        val via: String? = null,
+        val links: List<Link> = emptyList(),
+        /** The images that the stack runs, and true if the machine brings the stack up to date by itself. */
+        val images: TrustedStack.Images? = null,
+        val updateService: Boolean = false,
+    )
+
+    /** A trusted node as the mesh agent of the homelab needs it. [state] is the text to send it. */
+    @Serializable
+    data class HomePeer(val id: String, val publicKey: String, val address: String, val state: String)
+
+    /** The end of the tunnel on the homelab. */
+    @Serializable
+    data class HomeSpec(val subnet: String, val port: Int, val address: String, val peers: List<HomePeer>)
+
+    /** The last answer of a trusted node, as the mesh agent of the homelab saw it. Times are epoch ms. */
+    @Serializable
+    data class Reached(
+        val status: Status? = null,
+        /** The time of the last answer. */
+        val at: Long = 0,
+        val error: String? = null,
+    )
+
+    /**
+     * What the mesh needs for the trusted nodes: each one as a peer of the nodes ([peers]), what
+     * each node carries for them ([relays]), and the end of the tunnel on the homelab ([home]).
+     */
+    data class Plan(
+        val peers: List<Mesh.Peer> = emptyList(),
+        val relays: List<Mesh.Relay> = emptyList(),
+        val home: HomeSpec? = null,
+    )
+
+    /**
+     * One end of the tunnel as the other end sees it. [endpoint] is the mesh address of the node
+     * that carries the tunnel. It is null on the homelab, which answers where a packet came from.
+     */
+    class Peer(val publicKey: String, val address: String, val endpoint: String? = null)
+
+    /** The config of the tunnel interface in `wg` format, for `wg syncconf`. */
+    fun config(privateKey: String, port: Int, peers: List<Peer>): String = buildString {
+        appendLine("[Interface]")
+        appendLine("PrivateKey = $privateKey")
+        appendLine("ListenPort = $port")
+        for (peer in peers.sortedBy { it.address }) {
+            appendLine()
+            appendLine("[Peer]")
+            appendLine("PublicKey = ${peer.publicKey}")
+            appendLine("AllowedIPs = ${peer.address}/32")
+            peer.endpoint?.let {
+                appendLine("Endpoint = $it:$port")
+                appendLine("PersistentKeepalive = $KEEPALIVE_SECONDS")
+            }
+        }
+    }
+
+    /** The mesh config of a trusted node in `wg` format. Each node is a peer with its endpoint. */
+    fun meshConfig(network: Network, privateKey: String): String =
+        Mesh.homelabConfig(MeshConfig(network.meshSubnet, network.meshPort), privateKey, network.edges)
+
+    /** The tunnel config of a trusted node. The node [via] carries the tunnel. With null, the tunnel waits. */
+    fun nodeConfig(network: Network, privateKey: String, via: String?): String {
+        val carrier = network.edges.firstOrNull { it.id == via }?.address
+        return config(privateKey, network.trustPort, listOf(Peer(network.homelabKey, network.homelabTrust, carrier)))
+    }
+
+    /** The built-in chains of a trusted node that jump to the chains of [firewall]: table, chain, target. */
+    val FIREWALL_JUMPS = listOf(
+        Triple("filter", "INPUT", "HG-IN"),
+        Triple("filter", "FORWARD", "HG-FWD"),
+    )
+
+    /**
+     * The firewall of the network namespace of a trusted node, as input for
+     * `iptables-restore --noflush`. Nothing comes in from the network of the machine, and from
+     * the mesh only answers. From the tunnel comes only the state of the homelab. The namespace
+     * forwards nothing.
+     */
+    fun firewall(network: Network): String = buildString {
+        appendLine("*filter")
+        appendLine(":HG-IN - [0:0]")
+        appendLine(":HG-FWD - [0:0]")
+        appendLine("-A HG-IN -i lo -j ACCEPT")
+        appendLine("-A HG-IN -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT")
+        appendLine("-A HG-IN -i ${Mesh.INTERFACE} -p icmp -j ACCEPT")
+        appendLine("-A HG-IN -i $INTERFACE -p icmp -j ACCEPT")
+        appendLine("-A HG-IN -i $INTERFACE -s ${network.homelabTrust} -p tcp --dport $AGENT_PORT -j ACCEPT")
+        appendLine("-A HG-IN -j DROP")
+        appendLine("-A HG-FWD -j DROP")
+        appendLine("COMMIT")
+    }
+}

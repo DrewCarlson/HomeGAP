@@ -34,6 +34,10 @@ object HomelabTraefik {
     /** The router and the service of the dashboard. */
     const val DASHBOARD = "homegap-dashboard"
 
+    /** The router, the service and the middleware of the join of a trusted node. */
+    const val JOIN = "homegap-join"
+    private const val JOIN_PREFIX = "/join"
+
     /** The middleware that admits only the private path of VPN devices. */
     const val PRIVATE_ONLY = "homegap-private-only"
 
@@ -129,6 +133,15 @@ object HomelabTraefik {
     /** The shared name of the status page, and the source range of VPN devices that can use it. */
     class PrivateStatus(val host: String, val allowFrom: String)
 
+    /**
+     * The route of the join of a trusted node: the name [host] goes to the sign-in at [url]. The
+     * Traefik of the homelab ends TLS for it, so a node that passes the name through reads nothing.
+     */
+    class Join(val host: String, val url: String)
+
+    /** The routes that go to a part of HomeGAP itself. */
+    class Own(val dashboard: Dashboard? = null, val join: Join? = null)
+
     private val NO_PAGES = Pages(emptyList(), origin = "")
 
     /** The configuration for [names]. It is empty if there are no names. */
@@ -136,25 +149,33 @@ object HomelabTraefik {
 
     /**
      * The full configuration: the route that answers 421 for [misdirected], and the routes of
-     * [pages]. With [dashboard], it also has the route of the dashboard. Each route is there only
-     * if it has a name.
+     * [pages]. With [own], it also has the route of the dashboard and of the join. Each route is
+     * there only if it has a name.
      */
-    fun dynamicConfig(misdirected: List<String>, pages: Pages, dashboard: Dashboard? = null): JsonObject {
-        if (misdirected.isEmpty() && pages.isEmpty && dashboard == null) return JsonObject(emptyMap())
+    fun dynamicConfig(misdirected: List<String>, pages: Pages, own: Own = Own()): JsonObject {
+        val dashboard = own.dashboard
+        val join = own.join
+        if (misdirected.isEmpty() && pages.isEmpty && dashboard == null && join == null) return JsonObject(emptyMap())
         return buildJsonObject {
             putJsonObject("http") {
                 putJsonObject("routers") {
                     putRouters(misdirected, pages)
                     dashboard?.let { putDashboardRouter(it) }
+                    join?.let { putJoinRouter(it) }
                 }
-                if (!pages.isEmpty || dashboard != null) {
+                if (!pages.isEmpty || dashboard != null || join != null) {
                     putJsonObject("services") {
                         if (!pages.isEmpty) putService(PAGES, pages.origin)
                         dashboard?.let { putService(DASHBOARD, it.url) }
+                        join?.let { putService(JOIN, it.url) }
                     }
                 }
-                if (dashboard?.allowFrom != null || dashboard?.sso != null) {
-                    putJsonObject("middlewares") { putDashboardMiddlewares(dashboard) }
+                if (dashboard?.allowFrom != null || dashboard?.sso != null || join != null) {
+                    putJsonObject("middlewares") {
+                        dashboard?.let { putDashboardMiddlewares(it) }
+                        // The sign-in has the join below this path.
+                        join?.let { putJsonObject(JOIN) { putJsonObject("addPrefix") { put("prefix", JOIN_PREFIX) } } }
+                    }
                 }
             }
             if (misdirected.isNotEmpty() || pages.privateStatus != null) {
@@ -210,6 +231,16 @@ object HomelabTraefik {
             if (middlewares.isNotEmpty()) {
                 putJsonArray("middlewares") { middlewares.forEach { add(it) } }
             }
+        }
+    }
+
+    private fun JsonObjectBuilder.putJoinRouter(join: Join) {
+        putJsonObject(JOIN) {
+            put("rule", hostRule(listOf(join.host)))
+            put("priority", PAGES_PRIORITY)
+            put("service", JOIN)
+            putJsonArray("middlewares") { add(JOIN) }
+            putJsonObject("tls") {}
         }
     }
 

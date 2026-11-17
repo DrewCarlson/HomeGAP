@@ -41,6 +41,57 @@ data class StatusSnapshot(
     val homelabContainers: Int? = null,
     /** The certificate of the nodes and what visitors get. Null before the first pass. */
     val certificates: CertificatesDto? = null,
+    /** The trusted nodes of the config, and each one that the state still has. */
+    val trustedNodes: List<TrustedNodeDto> = emptyList(),
+)
+
+/**
+ * A trusted node: a machine with no public name that stands in for the homelab. [state] is
+ * `new` (no invite yet), `invited`, `asked` (a machine waits for the owner), `declined` or
+ * `joined`.
+ */
+@Serializable
+data class TrustedNodeDto(
+    val id: String,
+    val state: String,
+    /** False for a node that left the config and that the state still has. */
+    val configured: Boolean = true,
+    val meshAddress: String? = null,
+    /** When the open invite ends (epoch ms). */
+    val inviteExpiresAt: Long? = null,
+    /** The machine that asked to join. */
+    val request: TrustedJoinRequestDto? = null,
+    val joinedAt: Long? = null,
+    /** The last answer of the node through the tunnel (epoch ms), or null before the first one. */
+    val reachedAt: Long? = null,
+    val reachable: Boolean = false,
+    val error: String? = null,
+    /** The node that carries the tunnel between the homelab and this trusted node. */
+    val via: String? = null,
+    val version: String? = null,
+    val links: List<TrustedLinkDto> = emptyList(),
+    /** True if the stack of the node runs other images than the homelab asks for. */
+    val outOfDate: Boolean = false,
+    /** True if the machine brings the stack up to date by itself. If not, its owner runs `update.sh`. */
+    val updateService: Boolean = false,
+)
+
+/** A machine that asked to join as a trusted node: the time, its address and the check code of its keys. */
+@Serializable
+data class TrustedJoinRequestDto(val at: Long, val from: String, val checkCode: String)
+
+/** The link of a trusted node to one node. [lastHandshakeAt] is epoch ms, or null before the first handshake. */
+@Serializable
+data class TrustedLinkDto(val node: String, val lastHandshakeAt: Long? = null)
+
+/** A new invite for a trusted node. [command] is the one line that the owner of the machine runs. */
+@Serializable
+data class TrustedInviteResponse(
+    val message: String,
+    val command: String,
+    val expiresAt: Long,
+    /** Who can read the join on its way: nobody but the homelab, or a node. */
+    val note: String,
 )
 
 /** Homelab ↔ node speed tests of every node, one at a time, run by the orchestrator. */

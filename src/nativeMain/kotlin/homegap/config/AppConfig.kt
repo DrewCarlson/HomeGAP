@@ -38,6 +38,8 @@ data class AppConfig(
     /** The agent of HomeGAP that each node runs. */
     val agent: AgentConfig = AgentConfig(),
     val nodes: List<NodeConfig> = emptyList(),
+    /** The trusted nodes: machines with no public name that stand in for the homelab. */
+    @SerialName("trusted_nodes") val trustedNodes: List<TrustedNodeConfig> = emptyList(),
     val dashboard: DashboardConfig = DashboardConfig(),
     val speedtest: SpeedtestConfig = SpeedtestConfig(),
     @SerialName("status_page") val statusPage: StatusPageConfig = StatusPageConfig(),
@@ -91,6 +93,8 @@ data class AppConfig(
     }.mapTo(mutableSetOf()) { it.lowercase() }
 
     fun node(id: String): NodeConfig? = nodes.firstOrNull { it.id == id }
+
+    fun trustedNode(id: String): TrustedNodeConfig? = trustedNodes.firstOrNull { it.id == id }
 }
 
 @Serializable
@@ -203,6 +207,11 @@ data class SignInConfig(
     val passwords: Boolean = true,
     /** Sign-in through an OpenID Connect provider, for example Authelia. */
     val oidc: OidcConfig? = null,
+    /**
+     * The name that a trusted node joins at. The default is `vpn-join.<domain>` behind a front
+     * door that the nodes pass through, and the name of the sign-in in each other case.
+     */
+    @SerialName("join_host") val joinHost: String? = null,
 )
 
 /**
@@ -330,6 +339,10 @@ data class MeshConfig(
     val subnet: String = "10.77.0.0/24",
     /** The UDP port that each node listens on. The firewall of the node opens it. */
     val port: Int = 51821,
+    /** The subnet of the tunnel between the homelab and each trusted node. A node carries it and cannot read it. */
+    @SerialName("trust_subnet") val trustSubnet: String = "10.78.0.0/24",
+    /** The UDP port of that tunnel, on the mesh addresses of the homelab and of a trusted node. */
+    @SerialName("trust_port") val trustPort: Int = 51822,
 )
 
 @Serializable
@@ -450,10 +463,28 @@ data class NodeConfig(
 
     fun ipv4(): String? = publicIpv4 ?: host.takeIf { isIpv4(it) }
 
+    /** The address that the other members of the mesh send their WireGuard packets to. */
+    fun meshEndpoint(): String = ipv4() ?: publicIpv6 ?: host
+
     fun effectiveLocation(): GeoLocation? = location ?: REGION_CENTROIDS[region.uppercase()]
 
     val sshKey: SecretRef get() = SecretRef("nodes.$id.ssh_key", envVar = null, file = sshKeyFile)
 }
+
+/**
+ * A trusted node: a machine outside the home that has no public name and takes no traffic from
+ * the internet. It holds a certificate for the names that the nodes pass through, and it stands
+ * in for the homelab while the homelab is away.
+ */
+@Serializable
+data class TrustedNodeConfig(
+    val id: String,
+    /** The SSH address, for a setup over SSH. Without it, the machine joins with an invite. */
+    val host: String? = null,
+    @SerialName("ssh_user") val sshUser: String = "root",
+    @SerialName("ssh_port") val sshPort: Int = 22,
+    @SerialName("ssh_key_file") val sshKeyFile: String? = null,
+)
 
 @Serializable
 data class DashboardConfig(

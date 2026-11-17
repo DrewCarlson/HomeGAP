@@ -6,7 +6,9 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import homegap.dashboard.DashboardAuth
+import homegap.model.HomelabServices
 import homegap.provision.HomelabTraefik
+import homegap.trust.TrustedNodes
 import homegap.reconcile.Controller
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -59,7 +61,8 @@ class TraefikRoutes(private val controller: Controller) : OpenRoutingController 
         // Traefik reads this configuration from the orchestrator, so the same host has the pages.
         val origin = "http://${request.host()}:${config.speedtest.port}"
         val pages = HomelabTraefik.Pages(pageHosts, origin, privateStatus())
-        val answer = HomelabTraefik.dynamicConfig(misdirected, pages, dashboardRoute(request.host()))
+        val own = HomelabTraefik.Own(dashboardRoute(request.host()), joinRoute())
+        val answer = HomelabTraefik.dynamicConfig(misdirected, pages, own)
         call.respondText(answer.toString(), ContentType.Application.Json)
     }
 
@@ -68,6 +71,15 @@ class TraefikRoutes(private val controller: Controller) : OpenRoutingController 
         val config = controller.config
         val range = controller.privateSourceRange?.takeIf { config.statusPage.enabled } ?: return null
         return HomelabTraefik.PrivateStatus(config.statusPage.autoHost(config.domain), range)
+    }
+
+    /** The route of the join, while the config has a trusted node and the join has a name of its own. */
+    @Suppress("HttpUrlsUsage")
+    private fun joinRoute(): HomelabTraefik.Join? {
+        val config = controller.config
+        if (config.trustedNodes.isEmpty()) return null
+        val host = TrustedNodes.joinHost(config, controller.desired) ?: return null
+        return HomelabTraefik.Join(host, "http://${HomelabServices.SIGN_IN_CONTAINER}:${HomelabServices.SIGN_IN_PORT}")
     }
 
     /**

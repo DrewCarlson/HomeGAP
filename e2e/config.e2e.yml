@@ -61,6 +61,9 @@ nodes:
     ssh_user: deploy
     ssh_key_file: /keys/id_ed25519
     location: { latitude: 19.1, longitude: 72.9 }
+# A machine with no public name that stands in for the homelab. It joins with an invite.
+trusted_nodes:
+  - id: guard
 dashboard:
   bind: 0.0.0.0:8088
   # The homelab Traefik serves the dashboard at orc.test.example.net, for VPN devices only.

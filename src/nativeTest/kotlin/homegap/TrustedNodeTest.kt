@@ -1,0 +1,349 @@
+package homegap
+
+import homegap.config.AppConfig
+import homegap.config.ConfigLoader
+import homegap.identity.IdentityStore
+import homegap.identity.Keys
+import homegap.identity.Signed
+import homegap.mesh.TunnelCarrier
+import homegap.platform.Crypto
+import homegap.platform.nowMillis
+import homegap.provision.Mesh
+import homegap.provision.Trust
+import homegap.reconcile.ReconcileLog
+import homegap.signin.SignInServer
+import homegap.state.StateStore
+import homegap.trust.CheckCode
+import homegap.trust.JoinReply
+import homegap.trust.TrustedNodes
+import homegap.trust.TrustedStack
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/** A trusted node joins with an invite, and the owner decides. */
+class TrustedNodeTest {
+    private class Fixture {
+        val root = "/tmp/homegap-trusted-test-${Keys.encode(Crypto.randomBytes(6))}"
+        val cfg: AppConfig = ConfigLoader.parse(
+            TEST_CONFIG.replace("/tmp/homegap-test", root) + "\ntrusted_nodes:\n  - id: guard\n",
+        )
+        val identity = IdentityStore("$root/authority", "$root/identity")
+        val start = nowMillis()
+        var time = start
+        val nodes = TrustedNodes(StateStore("$root/state.json"), identity, ReconcileLog()) { time }
+        val server = SignInServer("$root/sign-in", "$root/identity", SignInServer.Setup(joinHold = 50.milliseconds))
+        val edges = listOf(Mesh.Peer("na1", KEY_A, "10.77.0.10", "203.0.113.10"))
+        val ctx = TrustedNodes.Context(cfg, edges, homelabKey = KEY_B)
+        val address = TrustedNodes.JoinAddress("https://vpn-join.test.example.net", private = true)
+
+        init {
+            identity.publish()
+        }
+
+        suspend fun invite(): String = nodes.invite(ctx, "guard", address).token.also { server.reload() }
+    }
+
+    private fun app(fixture: Fixture, block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
+        application { with(fixture.server) { module() } }
+        block()
+    }
+
+    private suspend fun ApplicationTestBuilder.join(token: String, keys: Trust.Keys): HttpResponse =
+        client.post("/join/$token/join") { setBody(Signed.JSON.encodeToString(keys)) }
+
+    private suspend fun HttpResponse.reply(): JoinReply = Signed.JSON.decodeFromString(bodyAsText())
+
+    private fun keys(mesh: String = KEY_C) = Trust.Keys(mesh, KEY_D, Keys.newSigningKey().publicKey)
+
+    @Test
+    fun aMachineDownloadsItsFilesWithTheTokenOfTheInvite() {
+        val fixture = Fixture()
+        app(fixture) {
+            val token = fixture.invite()
+            val script = client.get("/join/$token/install.sh")
+            assertEquals(HttpStatusCode.OK, script.status)
+            val text = script.bodyAsText()
+            assertContains(text, "BASE='https://vpn-join.test.example.net/$token'")
+            assertContains(text, fixture.identity.publicKey)
+            assertContains(text, "\"node\":\"guard\"")
+            for (file in TrustedStack.FILES) assertEquals(HttpStatusCode.OK, client.get("/join/$token/$file").status)
+            assertEquals(HttpStatusCode.NotFound, client.get("/join/$token/other.sh").status)
+            assertEquals(HttpStatusCode.NotFound, client.get("/join/wrong-token/install.sh").status)
+        }
+    }
+
+    @Test
+    fun theTokenEndsWhenTheJoinRequestArrives() {
+        val fixture = Fixture()
+        app(fixture) {
+            val token = fixture.invite()
+            val machine = keys()
+            assertEquals(JoinReply.PENDING, join(token, machine).reply().status)
+
+            for (file in TrustedStack.FILES) assertEquals(HttpStatusCode.NotFound, client.get("/join/$token/$file").status)
+            assertEquals(HttpStatusCode.NotFound, join(token, keys(mesh = KEY_A)).status)
+            // The machine that asked can ask again with the same keys.
+            assertEquals(JoinReply.PENDING, join(token, machine).reply().status)
+        }
+    }
+
+    @Test
+    fun theTokenEndsAfterADay() {
+        val fixture = Fixture()
+        app(fixture) {
+            val token = fixture.invite()
+            val end = fixture.start + 24.hours.inWholeMilliseconds
+            assertEquals(end, fixture.nodes.status(fixture.cfg).single().inviteExpiresAt)
+            // After a day, the next pass ends the invite.
+            fixture.time += 25.hours.inWholeMilliseconds
+            fixture.nodes.plan(fixture.ctx)
+            fixture.server.reload()
+            assertEquals(HttpStatusCode.NotFound, client.get("/join/$token/install.sh").status)
+            assertEquals(HttpStatusCode.NotFound, join(token, keys()).status)
+            assertEquals(TrustedNodes.NEW, fixture.nodes.status(fixture.cfg).single().state)
+        }
+    }
+
+    @Test
+    fun theOwnerAcceptsAndTheMachineGetsASignedNetwork() {
+        val fixture = Fixture()
+        app(fixture) {
+            val token = fixture.invite()
+            val machine = keys()
+            join(token, machine)
+            fixture.nodes.takeRequests(fixture.cfg)
+            val asked = fixture.nodes.status(fixture.cfg).single()
+            assertEquals(TrustedNodes.ASKED, asked.state)
+            assertEquals(CheckCode.of(machine), asked.request?.checkCode)
+            assertEquals(6, asked.request?.checkCode?.split(' ')?.size)
+
+            fixture.nodes.accept(fixture.ctx, "guard")
+            fixture.server.reload()
+            val reply = join(token, machine).reply()
+            assertEquals(JoinReply.ACCEPTED, reply.status)
+            val payload = assertNotNull(Signed.parse(reply.network.orEmpty())?.open(fixture.identity.publicKey))
+            val network = Signed.JSON.decodeFromString<Trust.Network>(payload)
+            assertEquals("guard", network.node)
+            assertEquals("10.77.0.2", network.meshAddress)
+            assertEquals("10.78.0.2", network.trustAddress)
+            assertEquals("10.78.0.1", network.homelabTrust)
+            assertEquals(KEY_B, network.homelabKey)
+            assertEquals(fixture.edges, network.edges)
+            assertEquals(TrustedNodes.JOINED, fixture.nodes.status(fixture.cfg).single().state)
+            // Another machine gets nothing with the token.
+            assertEquals(HttpStatusCode.NotFound, join(token, keys(mesh = KEY_A)).status)
+        }
+    }
+
+    @Test
+    fun aNodeThatJoinedIsAPeerOfEachNodeAndHasATunnelToTheHomelab() {
+        val fixture = Fixture()
+        app(fixture) {
+            val token = fixture.invite()
+            val machine = keys()
+            assertEquals(Trust.Plan(), fixture.nodes.plan(fixture.ctx))
+            join(token, machine)
+            fixture.nodes.takeRequests(fixture.cfg)
+            fixture.nodes.accept(fixture.ctx, "guard")
+
+            val plan = fixture.nodes.plan(fixture.ctx)
+            assertEquals(listOf(Mesh.Peer("guard", machine.mesh, "10.77.0.2", endpoint = null)), plan.peers)
+            assertEquals(listOf(Mesh.Relay("10.77.0.2", 51822)), plan.relays)
+            val peer = assertNotNull(plan.home).peers.single()
+            assertEquals(machine.trust, peer.publicKey)
+            assertEquals("10.78.0.2", peer.address)
+            assertEquals("guard", Signed.JSON.decodeFromString<Trust.State>(peer.state).network.node)
+            // The answer of the join keeps its signature while the network is the same.
+            fixture.server.reload()
+            val signed = assertNotNull(join(token, machine).reply().network)
+            fixture.nodes.plan(fixture.ctx)
+            fixture.server.reload()
+            assertEquals(signed, join(token, machine).reply().network)
+        }
+    }
+
+    @Test
+    fun theOwnerDeclinesAndTheInviteEnds() {
+        val fixture = Fixture()
+        app(fixture) {
+            val token = fixture.invite()
+            val machine = keys()
+            join(token, machine)
+            fixture.nodes.takeRequests(fixture.cfg)
+            fixture.nodes.decline(fixture.ctx, "guard")
+            fixture.server.reload()
+
+            assertEquals(JoinReply.DECLINED, join(token, machine).reply().status)
+            assertEquals(TrustedNodes.DECLINED, fixture.nodes.status(fixture.cfg).single().state)
+            assertEquals(Trust.Plan(), fixture.nodes.plan(fixture.ctx))
+            assertFailsWith<IllegalStateException> { fixture.nodes.accept(fixture.ctx, "guard") }
+        }
+    }
+
+    @Test
+    fun aNodeThatJoinedTakesNoNewInvite() {
+        val fixture = Fixture()
+        app(fixture) {
+            val token = fixture.invite()
+            join(token, keys())
+            fixture.nodes.takeRequests(fixture.cfg)
+            fixture.nodes.accept(fixture.ctx, "guard")
+            assertFailsWith<IllegalStateException> { fixture.invite() }
+
+            fixture.nodes.forget(fixture.ctx, "guard")
+            assertEquals(TrustedNodes.NEW, fixture.nodes.status(fixture.cfg).single().state)
+            fixture.invite()
+        }
+    }
+
+    @Test
+    fun aRequestWithKeysOfAnotherFormIsRefused() {
+        val fixture = Fixture()
+        app(fixture) {
+            val token = fixture.invite()
+            val bad = Trust.Keys("not-a-key", KEY_D, Keys.newSigningKey().publicKey)
+            assertEquals(HttpStatusCode.BadRequest, join(token, bad).status)
+            // A refused request does not end the token.
+            assertEquals(HttpStatusCode.OK, client.get("/join/$token/install.sh").status)
+        }
+    }
+
+    @Test
+    fun theJoinHasANameOfItsOwnOnlyBehindAFrontDoorThatTheNodesPassThrough() {
+        val cfg = ConfigLoader.parse("$TEST_CONFIG\nsign_in:\n  url: https://vpn.test.example.net\n")
+        val fallback = assertNotNull(TrustedNodes.joinAddress(cfg, plan = null))
+        assertEquals("https://vpn.test.example.net/join", fallback.base)
+        assertFalse(fallback.private)
+        assertNull(TrustedNodes.joinHost(cfg, plan = null))
+        assertNull(TrustedNodes.joinAddress(testConfig(), plan = null))
+
+        val named = ConfigLoader.parse("$TEST_CONFIG\nsign_in:\n  join_host: join.test.example.net\n")
+        assertEquals("join.test.example.net", TrustedNodes.joinHost(named, plan = null))
+    }
+
+    @Test
+    fun aNodeCarriesTheTunnelOfATrustedNodeToTheHomelab() {
+        val script = Mesh.forwardScript("10.77.0.1", emptyList(), relays = listOf(Mesh.Relay("10.77.0.2", 51822)))
+        val rule = "-A HG-RAW -i hg-mesh -s 10.77.0.2 -p udp -m addrtype --dst-type LOCAL --dport 51822"
+        assertContains(script, "$rule -j DNAT --to-destination 10.77.0.1:51822")
+        assertFalse("10.77.0.2" in Mesh.forwardScript("10.77.0.1", emptyList()))
+    }
+
+    @Test
+    fun theNamespaceOfATrustedNodeTakesOnlyTheStateOfTheHomelab() {
+        val rules = Trust.firewall(network())
+        assertContains(rules, "-A HG-IN -i hg-trust -s 10.78.0.1 -p tcp --dport 8093 -j ACCEPT")
+        assertContains(rules, "-A HG-IN -j DROP")
+        assertContains(rules, "-A HG-FWD -j DROP")
+        assertEquals(1, rules.lines().count { "--dport" in it })
+    }
+
+    @Test
+    fun theTunnelOfATrustedNodeGoesToTheMeshAddressOfANode() {
+        val config = Trust.nodeConfig(network(), "private", via = "na1")
+        assertContains(config, "Endpoint = 10.77.0.10:51822")
+        assertContains(config, "AllowedIPs = 10.78.0.1/32")
+        assertFalse("Endpoint" in Trust.nodeConfig(network(), "private", via = null))
+        // The homelab names no endpoint: it answers where a packet came from.
+        assertFalse("Endpoint" in Trust.config("private", 51822, listOf(Trust.Peer(KEY_C, "10.78.0.2"))))
+    }
+
+    @Test
+    fun theHomelabTakesTheTunnelFromTheMeshAndOpensConnectionsIntoIt() {
+        val trust = Trust.HomeSpec("10.78.0.0/24", 51822, "10.78.0.1", emptyList())
+        val spec = Mesh.AgentSpec("10.77.0.0/24", 51821, "10.77.0.1", emptyList(), emptyList(), trust = trust)
+        val rules = Mesh.firewallRules(spec)
+        assertContains(rules, "-A HG-IN -i hg-mesh -p udp --dport 51822 -j ACCEPT")
+        assertContains(rules, "-A HG-OUT -o hg-trust -j ACCEPT")
+        assertFalse("hg-trust" in Mesh.firewallRules(spec.copy(trust = null)))
+    }
+
+    @Test
+    fun theTrustedNodeKeepsItsCarrierWhileTheTunnelWorks() {
+        var time = 0L
+        val carrier = TunnelCarrier(45.seconds) { time }
+        assertNull(carrier.choose(emptyList(), linked = false))
+        assertEquals("as1", carrier.choose(listOf("as1", "na1"), linked = false))
+        time += 30_000
+        assertEquals("as1", carrier.choose(listOf("as1", "na1"), linked = false))
+        // The homelab does not reach as1: after the patience, the next node.
+        time += 20_000
+        assertEquals("na1", carrier.choose(listOf("as1", "na1"), linked = false))
+        time += 120_000
+        assertEquals("na1", carrier.choose(listOf("as1", "na1"), linked = true))
+        // The carrier lost its link: the other node at once.
+        assertEquals("as1", carrier.choose(listOf("as1"), linked = true))
+        // With one node, there is nothing to change to.
+        time += 120_000
+        assertEquals("as1", carrier.choose(listOf("as1"), linked = false))
+    }
+
+    @Test
+    fun aLinkIsAliveWhileItsHandshakeIsYoung() {
+        val peers = listOf(
+            Mesh.PeerStatus(KEY_A, null, latestHandshake = 1000, rxBytes = 0, txBytes = 0),
+            Mesh.PeerStatus(KEY_B, null, latestHandshake = 700, rxBytes = 0, txBytes = 0),
+            Mesh.PeerStatus(KEY_C, null, latestHandshake = 0, rxBytes = 0, txBytes = 0),
+        )
+        val ids = mapOf(KEY_A to "na1", KEY_B to "as1", KEY_C to "eu1")
+        assertEquals(listOf("na1"), TunnelCarrier.alive(peers, ids, nowSeconds = 1100))
+    }
+
+    @Test
+    fun anUpdateCanOnlyNameTheRepositoriesOfTheInstall() {
+        assertEquals("ghcr.io/drewcarlson/homegap", TrustedStack.repository("ghcr.io/drewcarlson/homegap:0.1.0"))
+        assertEquals("localhost:5000/homegap", TrustedStack.repository("localhost:5000/homegap"))
+        assertEquals("docker.io/traefik", TrustedStack.repository("docker.io/traefik@sha256:abc"))
+        val images = TrustedStack.Images("homegap:e2e", "docker.io/traefik:v3.7.16", revision = "abc")
+        assertEquals("HOMEGAP_IMAGE=homegap\nTRAEFIK_IMAGE=docker.io/traefik\n", images.repositories())
+        assertContains(images.env(), "HOMEGAP_REVISION=abc")
+    }
+
+    @Test
+    fun theConfigTakesOneTrustedNodeWithAnIdOfItsOwn() {
+        val two = "$TEST_CONFIG\ntrusted_nodes:\n  - id: guard\n  - id: other\n"
+        assertContains(assertFailsWith<IllegalArgumentException> { ConfigLoader.parse(two) }.message.orEmpty(), "1 trusted node")
+        val same = "$TEST_CONFIG\ntrusted_nodes:\n  - id: na1\n"
+        assertContains(assertFailsWith<IllegalArgumentException> { ConfigLoader.parse(same) }.message.orEmpty(), "duplicate")
+        val overlap = "$TEST_CONFIG\nmesh:\n  trust_subnet: 10.77.0.0/26\n"
+        assertContains(assertFailsWith<IllegalArgumentException> { ConfigLoader.parse(overlap) }.message.orEmpty(), "overlap")
+        assertTrue(ConfigLoader.parse("$TEST_CONFIG\ntrusted_nodes:\n  - id: guard\n").trustedNode("guard") != null)
+    }
+
+    private fun network() = Trust.Network(
+        node = "guard",
+        meshSubnet = "10.77.0.0/24",
+        meshPort = 51821,
+        meshAddress = "10.77.0.2",
+        edges = listOf(Mesh.Peer("na1", KEY_A, "10.77.0.10", "203.0.113.10")),
+        trustSubnet = "10.78.0.0/24",
+        trustPort = 51822,
+        trustAddress = "10.78.0.2",
+        homelabTrust = "10.78.0.1",
+        homelabKey = KEY_B,
+    )
+
+    private companion object {
+        const val KEY_A = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        const val KEY_B = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB="
+        const val KEY_C = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC="
+        const val KEY_D = "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD="
+    }
+}

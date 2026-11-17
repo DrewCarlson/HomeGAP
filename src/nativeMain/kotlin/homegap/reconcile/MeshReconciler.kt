@@ -131,7 +131,9 @@ class MeshReconciler(private val homelab: HomelabMesh) {
             else -> {
                 val ports = layout.forwards.nodePorts[node.id].orEmpty()
                 val agentPorts = layout.forwards.agentPorts[node.id].orEmpty()
-                val forwards = Mesh.forwardStep(Mesh.forwardScript(layout.homelabAddress, ports, agentPorts))
+                val relays = layout.forwards.trust.relays
+                val script = Mesh.forwardScript(layout.homelabAddress, ports, agentPorts, relays)
+                val forwards = Mesh.forwardStep(script)
                 val mesh = Mesh.nodeScript(
                     mesh = layout.mesh,
                     address = address,
@@ -186,15 +188,20 @@ class MeshReconciler(private val homelab: HomelabMesh) {
     private fun memberKeys(ctx: ReconcileContext, layout: Layout): Map<String, String?> =
         layout.members.associate { it.id to ctx.state.node(it.id).meshPublicKey }
 
-    /** The peers of member [selfId]: the homelab and each node that has a key, but not the member itself. */
+    /**
+     * The peers of member [selfId]: the homelab and each node that has a key, but not the member
+     * itself. A node also has each trusted node as a peer. The homelab does not: it reaches a
+     * trusted node through a node.
+     */
     private fun peersOf(ctx: ReconcileContext, layout: Layout, selfId: String): List<Mesh.Peer> = buildList {
         if (selfId != Mesh.HOMELAB && layout.homelabKey != null) {
             add(Mesh.Peer(Mesh.HOMELAB, layout.homelabKey, layout.homelabAddress, endpoint = null))
         }
+        if (selfId != Mesh.HOMELAB) addAll(layout.forwards.trust.peers)
         for (node in layout.members) {
             if (node.id == selfId) continue
             val key = ctx.state.node(node.id).meshPublicKey ?: continue
-            add(Mesh.Peer(node.id, key, layout.addressOf(node), node.endpoint()))
+            add(Mesh.Peer(node.id, key, layout.addressOf(node), node.meshEndpoint()))
         }
     }
 
@@ -207,6 +214,7 @@ class MeshReconciler(private val homelab: HomelabMesh) {
         val idByKey = buildMap {
             layout.homelabKey?.let { put(it, Mesh.HOMELAB) }
             memberKeys(ctx, layout).forEach { (id, key) -> if (key != null) put(key, id) }
+            layout.forwards.trust.peers.forEach { put(it.publicKey, it.id) }
         }
         return MeshStatusDto(
             subnet = layout.mesh.subnet,
@@ -234,8 +242,6 @@ class MeshReconciler(private val homelab: HomelabMesh) {
             else -> ctx.log.stillFailing()
         }
     }
-
-    private fun NodeConfig.endpoint(): String = ipv4() ?: publicIpv6 ?: host
 
     private companion object {
         const val DOMAIN = "mesh"

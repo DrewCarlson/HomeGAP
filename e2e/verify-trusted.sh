@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Asserts the join of a trusted node end to end: the invite, the one command on the machine, the
+# accept step, the WireGuard links to the nodes and the tunnel to the homelab through a node.
+# The machine (node-guard) has no port that anything reaches, and it is not in `nodes:`.
+#
+#   ./verify-trusted.sh          joins the machine if it is not joined yet, then checks
+#   ./verify-trusted.sh reset    removes the trusted node from the machine and from the homelab
+set -euo pipefail
+cd "$(dirname "$0")"
+API=http://127.0.0.1:18088/api
+AUTH="Authorization: Bearer $(cat work/data/dashboard-token)"
+api() { curl -sS -H "$AUTH" "$@"; }
+guard() { docker compose exec -T -u deploy -e CURL_CA_BUNDLE=/certs/trust.pem node-guard "$@"; }
+field() { python3 -c "import json,sys; d=json.load(sys.stdin); n=[x for x in d if x['id']=='guard']; print((n[0].get('$1') if n else '') or '')"; }
+fail() { echo "FAIL: $*"; exit 1; }
+state() { api "$API/trusted" | field state; }
+DIR=/home/deploy/homegap-trusted
+
+if [ "${1:-}" = reset ]; then
+  guard sh -c "[ ! -x $DIR/remove.sh ] || $DIR/remove.sh" || true
+  api -X DELETE "$API/trusted/guard"; echo
+  exit 0
+fi
+
+if [ "$(state)" != joined ]; then
+  echo "--- the owner makes an invite (expect one curl command at the join name)"
+  INVITE=$(api -X POST "$API/trusted/guard/invite")
+  COMMAND=$(printf '%s' "$INVITE" | python3 -c "import json,sys; print(json.load(sys.stdin)['command'])")
+  echo "$COMMAND" | sed 's|/[A-Za-z0-9]\{40\}/|/<token>/|'
+  case "$COMMAND" in "curl -fsSL https://vpn-join.test.example.net/"*"/install.sh | sh") ;; *) fail "the command has another form" ;; esac
+  printf '%s' "$INVITE" | grep -q "No node can read it" || fail "the join is not private behind a passthrough front door"
+  URL=$(printf '%s' "$COMMAND" | sed 's/^curl -fsSL \(.*\)\/install.sh | sh$/\1/')
+
+  echo "--- a wrong token gives no file (expect 404)"
+  guard curl -sS -o /dev/null -w '%{http_code}\n' "https://vpn-join.test.example.net/wrong/install.sh" | grep -qx 404 || fail "a wrong token got an answer"
+
+  echo "--- the machine runs the one command (no systemd here, so the update is manual)"
+  # The harness has a private CA and no public DNS: the agent container gets both from an override.
+  guard sh -c "mkdir -p $DIR && cat > $DIR/compose.override.yml" <<'OVERRIDE'
+services:
+  homegap-agent:
+    environment: { SSL_CERT_FILE: /certs/trust.pem }
+    volumes: ["/certs:/certs:ro"]
+OVERRIDE
+  OUTPUT=$(guard sh -c "$COMMAND")
+  echo "$OUTPUT" | tail -8
+  CODE=$(echo "$OUTPUT" | sed -n 's/^    \([a-z]* [a-z]* [a-z]* [a-z]* [a-z]* [a-z]*\)$/\1/p')
+  [ -n "$CODE" ] || fail "the script printed no check code"
+
+  echo "--- the token ends with the join request (expect 404 for each file)"
+  for file in install.sh compose.yml update.sh; do
+    guard curl -sS -o /dev/null -w '%{http_code}\n' "$URL/$file" | grep -qx 404 || fail "$file is still there after the join request"
+  done
+
+  echo "--- the dashboard shows the machine with the same check code (expect asked, '$CODE')"
+  until [ "$(state)" = asked ]; do sleep 2; done
+  SHOWN=$(api "$API/trusted" | python3 -c "import json,sys; print([x for x in json.load(sys.stdin) if x['id']=='guard'][0]['request']['checkCode'])")
+  [ "$SHOWN" = "$CODE" ] || fail "the dashboard shows '$SHOWN'"
+
+  echo "--- nothing reaches the machine before the owner accepts (expect no mesh interface)"
+  guard docker exec homegap-trusted-agent ip link show hg-mesh >/dev/null 2>&1 && fail "the machine has a mesh interface before the accept"
+
+  echo "--- the owner accepts"
+  api -X POST "$API/trusted/guard/accept"; echo
+fi
+
+echo "--- the trusted node answers the homelab through the tunnel (expect reachable, a carrier and two links)"
+until api "$API/trusted" | field reachable | grep -qx True; do sleep 3; done
+api "$API/trusted" | python3 -c "
+import json,sys
+n=[x for x in json.load(sys.stdin) if x['id']=='guard'][0]
+print(n['state'], n['meshAddress'], 'via', n['via'], 'links', sorted(l['node'] for l in n['links'] if l.get('lastHandshakeAt')))
+assert n['via'] in ('na1','as1') and len([l for l in n['links'] if l.get('lastHandshakeAt')]) == 2
+"
+
+echo "--- the machine publishes no port and has no ticket left"
+guard sh -c "docker ps --format '{{.Names}} {{.Ports}}'"
+# A published port has an arrow to the port of the container.
+guard sh -c "docker ps --format '{{.Ports}}' | grep -q -- '->' && exit 1 || true" || fail "a container of the stack publishes a port"
+guard sh -c "[ ! -e $DIR/state/join.json ]" || fail "the ticket of the join is still on the machine"
+
+echo "--- a node carries the tunnel and cannot read it (expect a DNAT rule for the tunnel port, and WireGuard inside)"
+VIA=$(api "$API/trusted" | field via)
+docker compose exec -T "node-$VIA" iptables -t nat -S HG-RAW | grep -- '--dport 51822' || fail "the node has no rule for the tunnel"
+docker compose exec -T mesh-agent wg show hg-trust | grep -E 'endpoint|latest handshake|allowed ips'
+docker compose exec -T mesh-agent wg show hg-trust endpoints | grep -q '10\.77\.0\.1[0-9]:51822' || fail "the tunnel does not come through a node"
+
+echo "--- the namespace of the machine takes only the state of the homelab"
+guard docker exec homegap-trusted-agent iptables -S HG-IN
+guard docker exec homegap-trusted-agent iptables -S HG-IN | grep -q -- '-j DROP' || fail "the firewall of the machine has no drop rule"
+
+echo "--- the carrier goes away: the tunnel moves to the other node (expect another carrier, then reachable)"
+OTHER=$([ "$VIA" = na1 ] && echo as1 || echo na1)
+# A pause does not stop a node here: WireGuard and the forward rules of the node are in the kernel.
+docker compose exec -T "node-$VIA" ip link set hg-mesh down
+until [ "$(api "$API/trusted" | field via)" = "$OTHER" ] && api "$API/trusted" | field reachable | grep -qx True; do sleep 5; done
+echo "the tunnel goes through $(api "$API/trusted" | field via)"
+docker compose exec -T mesh-agent wg show hg-trust endpoints
+docker compose exec -T "node-$VIA" ip link set hg-mesh up
+echo "OK: the trusted node"

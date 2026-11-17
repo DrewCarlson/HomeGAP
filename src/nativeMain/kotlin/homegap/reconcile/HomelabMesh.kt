@@ -51,6 +51,7 @@ class HomelabMesh(private val dir: String, private val now: () -> Long = ::nowMi
             openPorts = emptyList(),
             forwards = forwards.homelab.sortedWith(compareBy({ it.port }, { it.protocol })),
             vpn = forwards.vpn,
+            trust = forwards.trust.home,
         )
         val text = json.encodeToString(spec)
         if (Files.readTextOrNull(specFile) != text) {

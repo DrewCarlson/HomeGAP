@@ -155,7 +155,7 @@ class MisdirectedTest {
         val url = "http://orchestrator:8088"
         val dashboard = HomelabTraefik.Dashboard("orc.test.example.net", url, "172.29.0.3/24", sso)
         val noPages = HomelabTraefik.Pages(emptyList(), "")
-        val http = HomelabTraefik.dynamicConfig(emptyList(), noPages, dashboard)["http"]!!.jsonObject
+        val http = HomelabTraefik.dynamicConfig(emptyList(), noPages, HomelabTraefik.Own(dashboard))["http"]!!.jsonObject
         val router = http["routers"]!!.jsonObject[HomelabTraefik.DASHBOARD]!!.jsonObject
         val order = router["middlewares"]!!.jsonArray.map { it.jsonPrimitive.content }
         assertEquals(listOf(HomelabTraefik.PRIVATE_ONLY, HomelabTraefik.SIGN_IN_HEADERS, "authelia@docker"), order)
@@ -210,7 +210,7 @@ class MisdirectedTest {
             allowFrom = "172.29.0.3/24",
         )
         val noPages = HomelabTraefik.Pages(emptyList(), "")
-        val http = HomelabTraefik.dynamicConfig(emptyList(), noPages, dashboard)["http"]!!.jsonObject
+        val http = HomelabTraefik.dynamicConfig(emptyList(), noPages, HomelabTraefik.Own(dashboard))["http"]!!.jsonObject
 
         val router = http["routers"]!!.jsonObject[HomelabTraefik.DASHBOARD]!!.jsonObject
         assertEquals("Host(`orc.test.example.net`)", router["rule"]!!.jsonPrimitive.content)
@@ -226,7 +226,7 @@ class MisdirectedTest {
     fun aPublicDashboardRouteHasNoAllowList() {
         val dashboard = HomelabTraefik.Dashboard("orc.test.example.net", "http://orchestrator:8088", allowFrom = null)
         val noPages = HomelabTraefik.Pages(emptyList(), "")
-        val http = HomelabTraefik.dynamicConfig(emptyList(), noPages, dashboard)["http"]!!.jsonObject
+        val http = HomelabTraefik.dynamicConfig(emptyList(), noPages, HomelabTraefik.Own(dashboard))["http"]!!.jsonObject
 
         assertNull(http["routers"]!!.jsonObject[HomelabTraefik.DASHBOARD]!!.jsonObject["middlewares"])
         assertNull(http["middlewares"])

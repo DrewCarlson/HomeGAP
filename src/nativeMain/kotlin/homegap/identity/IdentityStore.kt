@@ -266,6 +266,9 @@ class IdentityStore(
         publish(next)
     }
 
+    /** [payload] with the signature of the homelab. */
+    fun seal(payload: String): Signed = synchronized(lock) { Signed.seal(key, payload) }
+
     private fun seal(state: Stored): Signed {
         val directory = Directory(
             version = state.version,

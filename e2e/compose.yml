@@ -27,6 +27,7 @@ volumes:
   node-as1-docker:
   node-as1-opt:
   node-fr1-docker:
+  node-guard-docker:
 
 services:
   node-na1:
@@ -41,7 +42,8 @@ services:
     networks:
       e2e:
         ipv4_address: 172.30.0.10
-        aliases: [node-na1.test.example.net]
+        # The name of the join of a trusted node goes to a node, as each name under the domain does.
+        aliases: [node-na1.test.example.net, vpn-join.test.example.net]
 
   node-as1:
     build: { context: ., dockerfile: node.Dockerfile }
@@ -68,6 +70,20 @@ services:
       e2e:
         ipv4_address: 172.30.0.40
         aliases: [node-fr1.test.example.net]
+
+  # The machine of a trusted node: Docker and a user, and no port that anything reaches. It is
+  # not in `nodes:`. It joins with an invite (verify-trusted.sh).
+  node-guard:
+    build: { context: ., dockerfile: node.Dockerfile }
+    privileged: true
+    hostname: guard
+    volumes:
+      - ./work/keys:/keys:ro
+      - ./work/certs:/certs:ro
+      - node-guard-docker:/var/lib/docker
+    networks:
+      e2e:
+        ipv4_address: 172.30.0.50
 
   whoami:
     image: docker.io/traefik/whoami:v1.10

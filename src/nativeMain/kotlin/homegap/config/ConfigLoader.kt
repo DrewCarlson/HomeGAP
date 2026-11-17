@@ -5,6 +5,7 @@ import com.charleskorn.kaml.YamlConfiguration
 import homegap.platform.Files
 import homegap.platform.nowMillis
 import homegap.provision.Mesh
+import homegap.provision.Trust
 import homegap.reconcile.NodeSlots
 import homegap.setup.SetupScripts
 import homegap.speedtest.TunnelSpeedTest
@@ -60,6 +61,7 @@ object ConfigLoader {
             addAll(speedtestErrors(config))
             addAll(dashboardErrors(config.dashboard))
             addAll(meshErrors(config.mesh))
+            addAll(trustedNodeErrors(config))
             addAll(signInErrors(config.signIn))
             addAll(vpnErrors(config.vpn))
         }
@@ -288,6 +290,36 @@ object ConfigLoader {
         }
         if (mesh.port !in 1..65535) {
             add("mesh.port must be 1-65535")
+        }
+        val trust = runCatching { Mesh.parseSubnet(mesh.trustSubnet) }
+            .onFailure { add("mesh.trust_subnet: ${it.message}") }
+            .getOrNull()
+        if (trust != null && subnet != null && trust.overlaps(subnet)) {
+            add("mesh.trust_subnet must not overlap mesh.subnet")
+        }
+        if (trust?.overlapsCgnat() == true) {
+            add("mesh.trust_subnet must not overlap 100.64.0.0/10 (the addresses of the VPN)")
+        }
+        if (mesh.trustPort !in 1..65535 || mesh.trustPort == mesh.port) {
+            add("mesh.trust_port must be 1-65535 and not mesh.port")
+        }
+    }
+
+    private fun trustedNodeErrors(config: AppConfig): List<String> = buildList {
+        val trusted = config.trustedNodes
+        if (trusted.size > Trust.MAX_NODES) {
+            add("trusted_nodes: this version takes ${Trust.MAX_NODES} trusted node")
+        }
+        val edges = config.nodes.map { it.id }.toSet()
+        val ids = mutableSetOf<String>()
+        for ((id, host, _, sshPort, sshKeyFile) in trusted) {
+            if (!NODE_ID.matches(id)) add("trusted node id '$id' must match ${NODE_ID.pattern}")
+            if (!ids.add(id) || id in edges) add("duplicate node id '$id'")
+            if (host != null && sshKeyFile.isNullOrBlank()) add("trusted node '$id': host needs ssh_key_file")
+            if (sshPort !in 1..65535) add("trusted node '$id': ssh_port must be 1-65535")
+        }
+        config.signIn.joinHost?.let {
+            if (!PLAIN_HOSTNAME.matches(it)) add("sign_in.join_host must be a plain hostname in lower case")
         }
     }
 

@@ -54,6 +54,9 @@ object Mesh {
             return base <= cgnatEnd && base + size - 1 >= cgnat
         }
 
+        /** Returns true if the subnet and [other] share an address. */
+        fun overlaps(other: Subnet): Boolean = base <= other.base + other.size - 1 && other.base <= base + size - 1
+
         override fun toString() = "${format(base)}/$prefix"
     }
 
@@ -73,9 +76,18 @@ object Mesh {
 
     fun nodeAddress(mesh: MeshConfig, slot: Int): String = parseSubnet(mesh.subnet).host(NODE_HOST_BASE + slot)
 
-    /** Another member, as one member sees it. [endpoint] is null for the homelab, which connects out. */
+    /**
+     * Another member, as one member sees it. [endpoint] is null for a member that connects out:
+     * the homelab and a trusted node.
+     */
     @Serializable
     data class Peer(val id: String, val publicKey: String, val address: String, val endpoint: String?)
+
+    /**
+     * A trusted node at the mesh address [from] that reaches the homelab through a node. The
+     * node sends the UDP [port] that the trusted node sends it on to the same port of the homelab.
+     */
+    data class Relay(val from: String, val port: Int)
 
     /**
      * The `wg-quick` config of a node. The private key is [KEY_PLACEHOLDER], and the node puts
@@ -189,11 +201,14 @@ object Mesh {
      * - `HG-RAW-IN` is the first rule of `INPUT`, before the rules of `ufw`. It accepts the TCP
      *   ports that the agent of the node serves ([agentPorts]). The firewall of the node thus
      *   follows a new port at once.
+     * - For each of the [relays], `HG-RAW` sends the tunnel of a trusted node on to the homelab,
+     *   from the mesh back into the mesh. The node carries packets that it cannot read.
      */
     fun forwardScript(
         homelabAddress: String,
         ports: List<RawPort>,
         agentPorts: List<Int> = emptyList(),
+        relays: List<Relay> = emptyList(),
     ): String = buildString {
         appendLine("#!/bin/sh")
         appendLine("# Managed by HomeGAP: the raw ports that this node forwards. Changes are overwritten.")
@@ -203,6 +218,10 @@ object Mesh {
         appendLine(":HG-RAW-NAT - [0:0]")
         for ((port, protocol) in ports.sorted()) {
             val match = "! -i $INTERFACE -p $protocol -m addrtype --dst-type LOCAL --dport $port"
+            appendLine("-A HG-RAW $match -j DNAT --to-destination $homelabAddress:$port")
+        }
+        for ((from, port) in relays.sortedBy { it.from }) {
+            val match = "-i $INTERFACE -s $from -p udp -m addrtype --dst-type LOCAL --dport $port"
             appendLine("-A HG-RAW $match -j DNAT --to-destination $homelabAddress:$port")
         }
         appendLine("-A HG-RAW-NAT -o $INTERFACE -m conntrack --ctstate DNAT -j MASQUERADE")
@@ -338,6 +357,8 @@ object Mesh {
         val openPorts: List<Int>,
         val forwards: List<Forward> = emptyList(),
         val vpn: Vpn? = null,
+        /** The tunnel to the trusted nodes. With null, the homelab has none. */
+        val trust: Trust.HomeSpec? = null,
     )
 
     /**
@@ -595,6 +616,8 @@ object Mesh {
         val peers: List<PeerStatus>? = null,
         val error: String? = null,
         val at: Long = 0,
+        /** The WireGuard key of the homelab for the tunnel to the trusted nodes. */
+        val trustKey: String? = null,
     )
 
     fun specHash(specText: String): String = Crypto.fnv64(specText)
@@ -621,6 +644,10 @@ object Mesh {
      *   [AgentSpec.forwards], each to its one target.
      *
      * A TCP forward on one of the [AgentSpec.openPorts] gets no rule.
+     *
+     * With [AgentSpec.trust], the tunnel of each trusted node comes in from the mesh, through a
+     * node, and the homelab opens connections into the tunnel. Nothing comes in from the tunnel,
+     * and the namespace forwards nothing for it.
      *
      * With [AgentSpec.vpn], the devices of the VPN ([vpnPeers]) come in on [VPN_INTERFACE]:
      * - In: WireGuard of the VPN from a node over the mesh, and the liveness probe of a device.
@@ -652,9 +679,12 @@ object Mesh {
             appendLine("-A HG-IN -i $INTERFACE -p udp --dport ${vpn.port} -j ACCEPT")
             appendLine("-A HG-IN -i $VPN_INTERFACE -d ${vpn.address} -p udp --dport ${vpn.port + 1} -j ACCEPT")
         }
+        // A node carries the tunnel of a trusted node, so the packets have the address of that node.
+        spec.trust?.let { appendLine("-A HG-IN -i $INTERFACE -p udp --dport ${it.port} -j ACCEPT") }
         appendLine("-A HG-IN -j DROP")
         appendLine("-A HG-OUT -o lo -j ACCEPT")
         appendLine("-A HG-OUT -o $INTERFACE -j ACCEPT")
+        if (spec.trust != null) appendLine("-A HG-OUT -o ${Trust.INTERFACE} -j ACCEPT")
         appendLine("-A HG-OUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT")
         appendLine("-A HG-OUT -p udp --dport ${spec.port} -j ACCEPT")
         appendLine("-A HG-OUT -j DROP")

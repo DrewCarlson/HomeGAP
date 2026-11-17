@@ -11,6 +11,7 @@ import homegap.model.RawPort
 import homegap.model.ResourceMode
 import homegap.node.AgentSpec
 import homegap.provision.Mesh
+import homegap.provision.Trust
 
 /**
  * What the mesh forwards for the plan.
@@ -35,6 +36,8 @@ object MeshForwards {
         val unknown: List<String> = emptyList(),
         /** The peer of the VPN on the homelab, with the private names that devices reach. */
         val vpn: Mesh.Vpn? = null,
+        /** The trusted nodes that joined. */
+        val trust: Trust.Plan = Trust.Plan(),
     ) {
         /**
          * Adds the VPN: its peer on the homelab with the [targets] at the addresses of

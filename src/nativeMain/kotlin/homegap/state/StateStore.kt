@@ -1,6 +1,9 @@
 package homegap.state
 
 import homegap.platform.Files
+import homegap.provision.Trust
+import homegap.trust.Invite
+import homegap.trust.JoinRequest
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -77,6 +80,24 @@ data class UpdateState(
     val rolledBack: Boolean = false,
 )
 
+/**
+ * What the orchestrator knows about one trusted node. [invite] is the open invite, [request] the
+ * machine that asked to join with it, and [keys] the keys of the machine that the owner accepted.
+ */
+@Serializable
+data class TrustedNodeState(
+    /** The permanent slot, which gives the node its addresses. See Trust. */
+    val slot: Int = 0,
+    val invite: Invite? = null,
+    val request: JoinRequest? = null,
+    val keys: Trust.Keys? = null,
+    val joinedAt: Long? = null,
+    /** The keys of the machine that the owner declined last. */
+    val declined: Trust.Keys? = null,
+    /** Where the node is on the networks, with the signature of the homelab, for its join. */
+    val network: String? = null,
+)
+
 @Serializable
 data class Pauses(
     val global: Boolean = false,
@@ -95,6 +116,7 @@ data class ControllerState(
     val bunnyZoneName: String? = null,
     /** The id of the Bunny zone of each extra domain, by the name of the zone. */
     val bunnyZoneIds: Map<String, Long> = emptyMap(),
+    val trusted: Map<String, TrustedNodeState> = emptyMap(),
 )
 
 class StateStore(private val path: String) {
@@ -167,6 +189,16 @@ class StateStore(private val path: String) {
             current.copy(nodes = current.nodes + (id to node))
         }
         return updated.nodes.getValue(id)
+    }
+
+    fun trusted(id: String): TrustedNodeState? = state.trusted[id]
+
+    /** Changes the trusted node [id]. With null from [block], the store forgets it. */
+    suspend fun updateTrusted(id: String, block: (TrustedNodeState?) -> TrustedNodeState?) = update { current ->
+        when (val next = block(current.trusted[id])) {
+            null -> current.copy(trusted = current.trusted - id)
+            else -> current.copy(trusted = current.trusted + (id to next))
+        }
     }
 
     suspend fun removeNode(id: String) = update { current -> current.copy(nodes = current.nodes - id) }
