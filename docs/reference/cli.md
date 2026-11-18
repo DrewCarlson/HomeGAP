@@ -32,6 +32,24 @@ Runs the mesh agent of the homelab, in the `homegap-mesh-agent` container. It ke
 
 The agent reads the connected VPN devices from the folder `/vpn`. `HOMEGAP_VPN_DIR` sets a different folder. If the mesh folder is not a mount, the command prints a warning on stderr.
 
+## alerts
+
+```text
+homegap alerts
+homegap alerts test [CHANNEL]
+homegap alerts mute TIME
+homegap alerts mute off
+```
+
+Shows and controls the alerts. Run it in the orchestrator container. See [Alerts](../operations/alerts.md).
+
+| Command | What it does |
+| --- | --- |
+| `alerts` | Prints each channel with its last result, the mute and the open alerts. |
+| `alerts test [CHANNEL]` | Sends a test message to the channel, or to each channel, and prints the result. The exit code is 1 if a channel fails. |
+| `alerts mute TIME` | Sends nothing for the time, for example `30m` or `2h`. The longest mute is one day. |
+| `alerts mute off` | Ends the mute. |
+
 ## trusted-node
 
 ```text

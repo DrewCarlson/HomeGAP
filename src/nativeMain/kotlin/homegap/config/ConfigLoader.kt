@@ -4,6 +4,8 @@ import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlConfiguration
 import homegap.platform.Files
 import homegap.platform.nowMillis
+import homegap.alerts.AlertChannel
+import homegap.alerts.Severity
 import homegap.provision.Mesh
 import homegap.provision.Trust
 import homegap.reconcile.NodeSlots
@@ -65,6 +67,7 @@ object ConfigLoader {
             addAll(trustedNodeErrors(config))
             addAll(signInErrors(config.signIn))
             addAll(vpnErrors(config.vpn))
+            addAll(alertsErrors(config.alerts))
         }
         require(errors.isEmpty()) {
             "Invalid configuration:\n  - " + errors.joinToString("\n  - ")
@@ -324,6 +327,51 @@ object ConfigLoader {
             if (!PLAIN_HOSTNAME.matches(it)) add("sign_in.join_host must be a plain hostname in lower case")
         }
     }
+
+    private fun alertsErrors(alerts: AlertsConfig): List<String> = buildList {
+        if (runCatching { alerts.holdMs }.isFailure) add("alerts.hold must be a duration, for example 2m")
+        if (runCatching { alerts.repeatMs }.isFailure) add("alerts.repeat must be a duration, for example 6h")
+        val names = mutableSetOf<String>()
+        for (channel in alerts.channels) {
+            val name = channel.name
+            if (!NODE_ID.matches(name)) add("alerts.channels: the name '$name' must match ${NODE_ID.pattern}")
+            if (!names.add(name)) add("alerts.channels: duplicate name '$name'")
+            if (channel.type !in AlertChannel.TYPES) add("alerts.channels.$name.type must be webhook|smtp")
+            if (Severity.of(channel.minSeverity) == null) add("alerts.channels.$name.min_severity must be info|warning|critical")
+            if (channel.type == AlertChannel.WEBHOOK) addAll(webhookErrors(channel))
+            if (channel.type == AlertChannel.SMTP) addAll(smtpErrors(channel))
+        }
+    }
+
+    @Suppress("HttpUrlsUsage") // The check itself names the scheme that it permits only for a private address.
+    private fun webhookErrors(channel: AlertChannelConfig): List<String> = buildList {
+        val name = channel.name
+        if (channel.format !in AlertChannel.FORMATS) add("alerts.channels.$name.format must be homegap|ntfy|discord|slack|gotify")
+        val address = channel.url
+        if (address == null && channel.urlEnv == null && channel.urlFile == null) {
+            add("alerts.channels.$name needs url, url_env or url_file")
+        }
+        // Plain http is for a service next to HomeGAP: a name with no dot, or a private address.
+        val host = address?.substringAfter("://")?.substringBefore('/')?.substringBefore(':').orEmpty()
+        val local = '.' !in host || PRIVATE_ADDRESS.containsMatchIn(host)
+        val ok = address == null || address.startsWith("https://") || (address.startsWith("http://") && local)
+        if (!ok) add("alerts.channels.$name.url must start with https:// (http:// only for a private address)")
+    }
+
+    private fun smtpErrors(channel: AlertChannelConfig): List<String> = buildList {
+        val name = channel.name
+        if (channel.host.isNullOrBlank()) add("alerts.channels.$name needs host")
+        if (channel.port !in 1..65535) add("alerts.channels.$name.port must be 1-65535")
+        if (channel.security !in AlertChannel.SECURITIES) add("alerts.channels.$name.security must be starttls|tls|none")
+        if (channel.from.isNullOrBlank() || '@' !in channel.from) add("alerts.channels.$name.from must be a mail address")
+        if (channel.to.isEmpty() || channel.to.any { '@' !in it }) add("alerts.channels.$name.to needs a mail address or more")
+        val login = channel.username != null
+        if (login && channel.passwordEnv == null && channel.passwordFile == null) {
+            add("alerts.channels.$name.username needs password_env or password_file")
+        }
+    }
+
+    private val PRIVATE_ADDRESS = Regex("^(10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.|127\\.)")
 
     private fun vpnErrors(vpn: VpnConfig): List<String> = buildList {
         vpn.tunnelDns.resolvers.filterNot { SetupScripts.isIpAddress(it) }.forEach {

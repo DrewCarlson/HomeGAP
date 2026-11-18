@@ -117,6 +117,8 @@ A trusted node is a machine that you select, with no public name and no open por
 - Its own mesh key, the key of its tunnel to the homelab, and a key for signatures.
 - The public key of the homelab.
 
+With alert channels in the config, it also holds each channel with its secret: the address of a webhook and the password of the mail server. It needs them to tell you that the homelab is away. The homelab sends them through the tunnel, and they are in the description of the mesh in `data/mesh`, which only the orchestrator and the mesh agent read.
+
 A trusted node holds no SSH key, no Bunny key and no key that signs for the homelab. It gets its place on the networks only after you accept its join, and it accepts only an answer with the signature of the homelab.
 
 - **Its network.** The stack publishes no port, and the firewall of its namespace refuses each connection from the network of the machine. From the mesh, it takes only the streams that a node sends to its Traefik. From the tunnel, it takes only the state of the homelab.

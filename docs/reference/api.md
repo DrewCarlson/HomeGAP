@@ -92,6 +92,16 @@ The status snapshot has a `certificates` part. It holds the facts of the certifi
 | `GET /api/nodes/{id}/logs?service=&since=&tail=` | Returns the logs of a container. `service` is a container of the node stack. See [Diagnostics and troubleshooting](../operations/troubleshooting.md). The default of `since` is `30m`. The default of `tail` is 300 lines, and the maximum is 5000. |
 | `GET /api/nodes/{id}/diagnostics` | Returns the read-only diagnostics bundle of the node: `{node, title, text, at}`. |
 
+## Alerts
+
+See [Alerts](../operations/alerts.md).
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/alerts` | Returns the channels with their last result, the open alerts, the end of the mute and the last 100 messages. A channel has the host that it sends to, and no address or secret. |
+| `POST /api/alerts/test?channel=` | Sends a test message to the channel, or to each channel without `channel`. Returns `[{channel, ok, error}]`. |
+| `POST /api/alerts/mute` | Mutes the alerts. Body: `{"minutes": 30}`. With 0, the mute ends. The maximum is 1440. |
+
 ## Trusted nodes
 
 See [Trusted node](../operations/trusted-node.md).

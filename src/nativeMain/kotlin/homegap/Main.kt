@@ -1,6 +1,7 @@
 package homegap
 
 import dev.zacsweers.metro.createGraphFactory
+import homegap.alerts.AlertsCommand
 import homegap.config.ConfigLoader
 import homegap.config.SharedDirs
 import homegap.config.SignInConfig
@@ -90,6 +91,8 @@ Usage:
   homegap trusted-node list | invite ID | accept ID | decline ID | remove ID
                                                        Manage the trusted nodes (machines that stand in for the homelab)
   homegap trusted-agent [--dir PATH] [--update PATH]   Run the agent of a trusted node (on that machine)
+  homegap alerts | alerts test [CHANNEL] | alerts mute TIME|off
+                                                       Show the alerts, send a test message, or mute them
   homegap init [--dir PATH] [--yes] [--refresh]        Write the files of the homelab stack to a folder (default /work)
   homegap version
 
@@ -124,6 +127,7 @@ fun main(args: Array<String>) {
             "machine" -> MachineCommand(ConfigLoader.load(configPath), line.rest).run()
             "user" -> UserCommand(ConfigLoader.load(configPath), line.rest).run()
             "trusted-node" -> TrustedCommand(ConfigLoader.load(configPath), line.rest).run()
+            "alerts" -> AlertsCommand(ConfigLoader.load(configPath), line.rest).run()
             "trusted-agent" -> runBlocking {
                 val state = line.option("--dir") ?: TrustedStack.STATE_MOUNT
                 val traefik = TrustedAgent.Traefik(TrustedStack.DYNAMIC_MOUNT, TrustedStack.CERTS_MOUNT)

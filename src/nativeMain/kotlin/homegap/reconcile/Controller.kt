@@ -11,6 +11,8 @@ import homegap.acme.CertificateStatus
 import homegap.acme.NodeCertificate
 import homegap.acme.TrustedCertificate
 import homegap.acme.renewalIsLate
+import homegap.alerts.AlertService
+import homegap.alerts.ChannelSenders
 import homegap.api.*
 import homegap.clients.*
 import homegap.clients.SshSession.Companion.shQuote
@@ -262,7 +264,30 @@ class Controller(
             val slot = known.slot ?: return@mapNotNull null
             Mesh.Peer(node.id, key, Mesh.nodeAddress(cfg.mesh, slot), node.meshEndpoint())
         }
-        return TrustedNodes.Context(cfg, edges, homelabMesh.status()?.trustKey, trustTls, standInSpec(cfg))
+        val key = homelabMesh.status()?.trustKey
+        return TrustedNodes.Context(cfg, edges, key, trustTls, standInSpec(cfg), trustedAlerts(cfg))
+    }
+
+    /** The alerts of the homelab. */
+    val alerts by lazy { AlertService("${config.dataDir}/alerts.json", ChannelSenders(externalHttp, ::nowMillis), log) }
+
+    private fun alertInput(): AlertService.Input {
+        val cfg = config
+        val dashboard = cfg.dashboard.publishedHost(cfg.domain)?.let { "https://$it" }
+        return AlertService.Input(cfg.alerts, status.value, dashboard)
+    }
+
+    /** Mutes the alerts for [minutes], or ends the mute with 0. A trusted node gets the mute in the next pass. */
+    suspend fun muteAlerts(minutes: Int): String {
+        val message = alerts.mute(if (minutes > 0) nowMillis() + minutes * MINUTE_MS else null)
+        trigger("alerts")
+        return message
+    }
+
+    /** What a trusted node needs to send an alert while the homelab is away. Null with no channel. */
+    private fun trustedAlerts(cfg: AppConfig): Trust.Alerts? {
+        val channels = alerts.channels(cfg.alerts).takeIf { it.isNotEmpty() } ?: return null
+        return Trust.Alerts(channels, cfg.alerts.holdMs, cfg.alerts.repeatMs, alerts.muteUntil.value, cfg.domain)
     }
 
     /**
@@ -662,6 +687,7 @@ class Controller(
         }
         jobScope = scope
         scope.launch { keepStatusCurrent(scope) }
+        scope.launch { alerts.run(status) { alertInput() } }
         scope.launch { watchDocker() }
         scope.launch {
             while (isActive) {
@@ -2186,6 +2212,7 @@ private val STATUS_RECHECK = 5_000.milliseconds
 private val STATUS_IDLE = 60_000.milliseconds
 private val STATUS_SETTLE = 100.milliseconds
 private val DOCKER_RECONNECT_DELAY = 5.seconds
+private const val MINUTE_MS = 60_000L
 
 /** The Traefik of the homelab reads its routes each few seconds. Without a read for this long, it does not use them. */
 private const val PROVIDER_WINDOW_MS = 10 * 60_000L

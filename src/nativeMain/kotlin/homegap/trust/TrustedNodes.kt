@@ -50,6 +50,8 @@ class TrustedNodes(
         val tls: Map<String, Trust.Tls> = emptyMap(),
         /** What a trusted node needs to sign devices in while the homelab is away, or null if it does not. */
         val signIn: Trust.SignIn? = null,
+        /** The alert channels for the time that the homelab is away, or null with none. */
+        val alerts: Trust.Alerts? = null,
     )
 
     /** The address of the join, and true if no node can read what goes through it. */
@@ -159,7 +161,7 @@ class TrustedNodes(
         }
         val home = joined.mapNotNull { (id, node) ->
             val network = network(ctx, id, node) ?: return@mapNotNull null
-            val text = Signed.JSON.encodeToString(Trust.State(network, VERSION, images(ctx.cfg), ctx.tls[id], ctx.signIn?.copy(node = id)))
+            val text = Signed.JSON.encodeToString(Trust.State(network, VERSION, images(ctx.cfg), ctx.tls[id], ctx.signIn?.copy(node = id), ctx.alerts))
             node.keys?.let { Trust.HomePeer(id, it.trust, network.trustAddress, text) }
         }
         return Trust.Plan(

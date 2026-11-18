@@ -115,6 +115,23 @@ speedtest:
 # round trip through each. Shares speedtest.bind: also route status-*.<domain> to port 8089.
 # Where the homelab is, for the maps (also settable on the dashboard's Locations page).
 # The public status page only ever shows its region.
+# Alerts: a message when an item under "Needs attention" starts, and one when it ends. With no
+# channel, HomeGAP sends nothing. See docs/operations/alerts.md.
+# alerts:
+#   hold: 2m                 # an item sends only after it stayed open for this long
+#   channels:
+#     - name: ntfy
+#       type: webhook
+#       url: https://ntfy.example.net/homegap   # or url_env / url_file for an address with a token
+#       format: ntfy         # homegap (default), ntfy, discord, slack, gotify
+#     - name: mail
+#       type: smtp
+#       host: smtp.example.net
+#       username: homegap@example.net
+#       password_env: HOMEGAP_SMTP_PASSWORD
+#       from: HomeGAP <homegap@example.net>
+#       to: [you@example.net]
+
 # A trusted node: a machine with no public name and no open port. It shows the maintenance page
 # for the names that the nodes pass through while the homelab is away. HomeGAP adds an entry
 # here when you make an invite on the Nodes page. See docs/operations/trusted-node.md.

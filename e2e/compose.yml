@@ -215,6 +215,16 @@ services:
       homegap.proxy_protocol: "true"
     networks: [e2e]
 
+  # The places that the alerts go to: a stand-in for a webhook service and for a mail server.
+  alert-sink:
+    image: docker.io/library/python:3.12-alpine
+    command: ["python", "-u", "/sink.py"]
+    volumes: [ "./alert-sink.py:/sink.py:ro" ]
+    # A fixed address: the trusted node is a machine of its own and does not know the names of this network.
+    networks:
+      e2e:
+        ipv4_address: 172.30.0.60
+
   bunny-mock:
     image: docker.io/library/python:3.12-alpine
     command: ["python", "-u", "/mock.py"]

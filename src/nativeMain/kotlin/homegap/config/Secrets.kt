@@ -32,4 +32,7 @@ fun AppConfig.referencedSecrets(): List<Pair<SecretRef, String>> = buildList {
     for (node in nodes) {
         add(node.sshKey to "SSH key for node ${node.id}")
     }
+    for (channel in alerts.channels) {
+        channel.secrets().forEach { add(it to "Alert channel ${channel.name}") }
+    }
 }

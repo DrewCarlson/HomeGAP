@@ -2,6 +2,7 @@ package homegap.trust
 
 import homegap.VERSION
 import homegap.acme.Csr
+import homegap.alerts.ChannelSenders
 import homegap.acme.X509
 import homegap.identity.Keys
 import homegap.identity.Signed
@@ -85,6 +86,19 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
     /** The sign-in for the time that the homelab is away. The run of the agent makes it. */
     private var signIn: TrustedSignIn? = null
 
+    /** The alerts for the time that the homelab is away. A webhook goes out through libcurl, as on the homelab. */
+    private val alerts = TrustedAlerts(
+        file = "$dir/alerts.json",
+        sender = ChannelSenders(
+            HttpClient(Curl) {
+                engine { env("SSL_CERT_FILE")?.takeIf { it.isNotBlank() }?.let { caInfo = it } }
+                install(HttpTimeout)
+                expectSuccess = false
+            },
+            ::nowMillis,
+        ),
+    )
+
     suspend fun run(): Unit = coroutineScope {
         Files.mkdirs(dir)
         Files.delete("$dir/${TrustedStack.PROBLEM_FILE}")
@@ -115,6 +129,8 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
                 if (failure == null) applied = wanted
             }
             runCatchingCancellable { signIn?.refresh() }
+            runCatchingCancellable { alerts.tick(TrustedAlerts.Seen(current.node, heardAt, linksOf(current, links))) }
+                .onFailure { logger.error { "the alerts stopped for a moment: ${it.message}" } }
             status = Trust.Status(
                 node = current.node,
                 version = VERSION,
@@ -416,6 +432,7 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
         runCatching { tls(state.tls) }.onFailure { logger.error { "cannot keep the certificate: ${it.message}" } }
         runCatching { signIn?.apply(state.signIn) }.onFailure { logger.error { "cannot keep the sign-in: ${it.message}" } }
         runCatching { signInRoutes(state.signIn?.name) }
+        alerts.apply(state.alerts)
     }
 
     /** Sends the name of the sign-in to the sign-in of this node. Each other name gets the page. */

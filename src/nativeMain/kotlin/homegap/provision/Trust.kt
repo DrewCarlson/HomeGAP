@@ -1,5 +1,6 @@
 package homegap.provision
 
+import homegap.alerts.AlertChannel
 import homegap.config.MeshConfig
 import homegap.trust.TrustedStack
 import kotlinx.serialization.Serializable
@@ -81,6 +82,22 @@ object Trust {
         val tls: Tls? = null,
         /** With this, the node signs devices in while the homelab is away. */
         val signIn: SignIn? = null,
+        /** With this, the node tells the owner when the homelab is away. */
+        val alerts: Alerts? = null,
+    )
+
+    /**
+     * What a trusted node needs to send an alert: the [channels] with their secrets, the hold
+     * and the repeat time of the homelab, the end of its mute (epoch ms), and the [name] of the
+     * homelab in the text of a message.
+     */
+    @Serializable
+    data class Alerts(
+        val channels: List<AlertChannel>,
+        val holdMs: Long,
+        val repeatMs: Long? = null,
+        val muteUntil: Long? = null,
+        val name: String = "",
     )
 
     /**

@@ -1,6 +1,8 @@
 package homegap.config
 
 import homegap.VERSION
+import homegap.alerts.AlertChannel
+import homegap.alerts.Severity
 import homegap.platform.env
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -45,6 +47,8 @@ data class AppConfig(
     @SerialName("status_page") val statusPage: StatusPageConfig = StatusPageConfig(),
     val homelab: HomelabConfig = HomelabConfig(),
     val map: MapConfig = MapConfig(),
+    /** The messages that tell the owner when something needs attention. */
+    val alerts: AlertsConfig = AlertsConfig(),
 ) {
     /** The public listener (speed test and status page) runs when either is on. */
     val publicOriginEnabled: Boolean get() = speedtest.enabled || statusPage.enabled
@@ -421,6 +425,96 @@ data class HomelabSshConfig(
     val roles: List<String> = emptyList(),
 ) {
     fun host(domain: String) = "$hostname.$domain"
+}
+
+/**
+ * Alerts: a message when an attention item of the dashboard starts and when it ends. With no
+ * channel, HomeGAP sends nothing.
+ */
+@Serializable
+data class AlertsConfig(
+    /** An item sends only after it stayed open for this long. */
+    val hold: String = "2m",
+    /** With a time, an item that is still open sends again after it. With null, it sends one time. */
+    val repeat: String? = null,
+    val channels: List<AlertChannelConfig> = emptyList(),
+) {
+    val holdMs: Long get() = parseDuration(hold).inWholeMilliseconds
+    val repeatMs: Long? get() = repeat?.let { parseDuration(it).inWholeMilliseconds }
+}
+
+/**
+ * A place that gets the alerts: an address that takes a POST (`type: webhook`) or a mail server
+ * (`type: smtp`). An address with a token and the password of the mail server are secrets.
+ */
+@Serializable
+data class AlertChannelConfig(
+    val name: String,
+    val type: String,
+    /** The address of a webhook. Use [urlEnv] or [urlFile] for an address with a token in it. */
+    val url: String? = null,
+    @SerialName("url_env") val urlEnv: String? = null,
+    @SerialName("url_file") val urlFile: String? = null,
+    /** The body that the webhook expects: `homegap`, `ntfy`, `discord`, `slack` or `gotify`. */
+    val format: String = AlertChannel.FORMAT_HOMEGAP,
+    /** More headers of the request, and headers with a value from an environment variable. */
+    val headers: Map<String, String> = emptyMap(),
+    @SerialName("headers_env") val headersEnv: Map<String, String> = emptyMap(),
+    /** The mail server and its port. */
+    val host: String? = null,
+    val port: Int = 587,
+    /** `starttls`, `tls` (TLS from the first byte) or `none`. */
+    val security: String = AlertChannel.STARTTLS,
+    val username: String? = null,
+    @SerialName("password_env") val passwordEnv: String? = null,
+    @SerialName("password_file") val passwordFile: String? = null,
+    /** The sender of the mail, for example `HomeGAP <homegap@example.net>`, and the receivers. */
+    val from: String? = null,
+    val to: List<String> = emptyList(),
+    /** The channel takes each alert from this level up: `info`, `warning` or `critical`. */
+    @SerialName("min_severity") val minSeverity: String = "warning",
+    /** With false, the channel gets no message when an alert ends. */
+    @SerialName("send_resolved") val sendResolved: Boolean = true,
+    /** Kinds of alerts to take, and kinds to leave out. A `*` at the end matches each kind with that start. */
+    val only: List<String> = emptyList(),
+    val except: List<String> = emptyList(),
+) {
+    private val urlSecret: SecretRef get() = SecretRef("alerts.$name.url", envVar = urlEnv, file = urlFile)
+    private val passwordSecret: SecretRef
+        get() = SecretRef("alerts.$name.password", envVar = passwordEnv, file = passwordFile)
+
+    /** The secrets that the channel names. */
+    fun secrets(): List<SecretRef> = buildList {
+        if (urlEnv != null || urlFile != null) add(urlSecret)
+        if (passwordEnv != null || passwordFile != null) add(passwordSecret)
+        headersEnv.forEach { (header, variable) -> add(SecretRef("alerts.$name.headers.$header", envVar = variable, file = null)) }
+    }
+
+    /** The channel with its secrets in place, or null if a secret that it names is not there. */
+    fun resolve(): AlertChannel? {
+        val address = url ?: urlSecret.resolve()
+        if (type == AlertChannel.WEBHOOK && address == null) return null
+        val password = if (passwordEnv != null || passwordFile != null) passwordSecret.resolve() ?: return null else ""
+        val secretHeaders = headersEnv.mapValues { (_, variable) -> env(variable)?.takeIf { it.isNotBlank() } ?: return null }
+        return AlertChannel(
+            name = name,
+            type = type,
+            url = address.orEmpty(),
+            format = format,
+            headers = headers + secretHeaders,
+            host = host.orEmpty(),
+            port = port,
+            security = security,
+            username = username.orEmpty(),
+            password = password,
+            from = from.orEmpty(),
+            to = to,
+            minSeverity = Severity.of(minSeverity) ?: Severity.WARNING,
+            sendResolved = sendResolved,
+            only = only,
+            except = except,
+        )
+    }
 }
 
 /** The self-hosted map (see `tools/build-map.sh`). */

@@ -121,6 +121,7 @@ nav:
       - Node updates and rollback: operations/node-updates.md
       - Upgrade the homelab: operations/upgrade.md
       - Manage nodes: operations/nodes.md
+      - Alerts: operations/alerts.md
       - Trusted node: operations/trusted-node.md
       - Host a trusted node: operations/trusted-node-host.md
       - Diagnostics and troubleshooting: operations/troubleshooting.md

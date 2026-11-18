@@ -61,6 +61,21 @@ nodes:
     ssh_user: deploy
     ssh_key_file: /keys/id_ed25519
     location: { latitude: 19.1, longitude: 72.9 }
+# A message when something needs attention, and when it is over. The hold is short for the harness.
+alerts:
+  hold: 20s
+  channels:
+    - name: sink
+      type: webhook
+      url: http://172.30.0.60:8080/hook
+    - name: mail
+      type: smtp
+      host: 172.30.0.60
+      port: 1025
+      security: none
+      from: HomeGAP <homegap@test.example.net>
+      to: [admin@test.example.net]
+
 # A machine with no public name that stands in for the homelab. It joins with an invite.
 trusted_nodes:
   - id: guard

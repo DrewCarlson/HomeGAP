@@ -37,6 +37,8 @@ With a trusted node:
 
 A trusted node does not make your services available during an outage. It makes the outage visible, with a valid certificate.
 
+A trusted node also tells you that the homelab is away, through your alert channels. See [Alerts](alerts.md#when-the-homelab-is-away).
+
 ## Before you add one
 
 - Select a machine at a place with a different internet connection and a different power supply than your home.

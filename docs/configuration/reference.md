@@ -25,6 +25,7 @@ This page lists every key of the config file, with its type and its default. A k
 | `status_page` | object | See below. | The public status page. |
 | `homelab` | object | See below. | The homelab: its location and SSH to its host. |
 | `map` | object | See below. | The map tiles. |
+| `alerts` | object | See below. | The messages that tell you when something needs attention. |
 
 ## reconcile
 
@@ -247,6 +248,37 @@ The listener of `speedtest.bind` serves the status page. See [Status page](../op
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `tiles` | string | `/usr/share/homegap/map/world.pmtiles` | The PMTiles archive of the maps. Without it, the maps show markers on a plain background. |
+
+## alerts
+
+| Key | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `hold` | string | `2m` | An item sends a message only after it stayed open for this long. |
+| `repeat` | string | None. | With a time, for example `6h`, an item that is still open sends again after it. |
+| `channels` | list | `[]` | The channels. With an empty list, HomeGAP sends nothing. |
+
+### alerts.channels[]
+
+| Key | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `name` | string | None. Necessary. | The name of the channel in the log and in the commands. |
+| `type` | string | None. Necessary. | `webhook` or `smtp`. |
+| `url`, `url_env`, `url_file` | string | None. | The address of a webhook, or where HomeGAP reads it. A webhook needs one of them. |
+| `format` | string | `homegap` | The body of a webhook: `homegap`, `ntfy`, `discord`, `slack` or `gotify`. |
+| `headers` | map | `{}` | More headers of a webhook request. |
+| `headers_env` | map | `{}` | Headers with a value from an environment variable. |
+| `host` | string | None. Necessary for `smtp`. | The mail server. |
+| `port` | integer | `587` | The port of the mail server. |
+| `security` | string | `starttls` | `starttls`, `tls` or `none`. |
+| `username` | string | None. | The login of the mail server. |
+| `password_env`, `password_file` | string | None. | The password of the mail server. `username` needs one of them. |
+| `from` | string | None. Necessary for `smtp`. | The sender of the mail. |
+| `to` | list | `[]` | The receivers of the mail. `smtp` needs one or more. |
+| `min_severity` | string | `warning` | The channel gets each alert from this level up. |
+| `send_resolved` | boolean | `true` | Sends a message when an alert ends. |
+| `only`, `except` | list | `[]` | The kinds of alerts that the channel gets, and the kinds that it does not get. |
+
+See [Alerts](../operations/alerts.md).
 
 ## Environment variables
 

@@ -45,6 +45,8 @@ The data directory is `data_dir` (default `/data`). With the shipped compose fil
 
 Include the full folder in your backup. The folders `authority/` and `ssh/` and the file `state.json` have no other copy.
 
+The data directory also has `alerts.json`, with mode 0600: the alerts that HomeGAP follows, the end of the mute, the messages that wait for a new try and the last 100 messages. See [Alerts](../operations/alerts.md).
+
 ## The shared folders of the homelab
 
 Each of these folders has a fixed path in the HomeGAP image. The compose file mounts the folder of the stack there.

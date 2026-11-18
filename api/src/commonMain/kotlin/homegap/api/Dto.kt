@@ -961,3 +961,59 @@ data class ZoneRecordRequest(
     val flags: Int? = null,
     val tag: String? = null,
 )
+
+/** The alerts: the channels, what is open, the mute and the last messages. It holds no address and no secret. */
+@Serializable
+data class AlertsDto(
+    val channels: List<AlertChannelDto> = emptyList(),
+    val open: List<AlertDto> = emptyList(),
+    /** The end of the mute (epoch ms), or null with none. */
+    val muteUntil: Long? = null,
+    /** The last messages, newest first. */
+    val history: List<AlertSentDto> = emptyList(),
+    /** The number of messages that wait for a new try. */
+    val waiting: Int = 0,
+)
+
+/** A channel: [target] is the host that it sends to. [ready] is false while a secret of it is not set. */
+@Serializable
+data class AlertChannelDto(
+    val name: String,
+    val type: String,
+    val target: String,
+    val ready: Boolean = true,
+    /** True after three messages in a row that did not go out. */
+    val failing: Boolean = false,
+    val lastAt: Long? = null,
+    val lastOk: Boolean? = null,
+    val lastError: String? = null,
+)
+
+/** An alert that HomeGAP follows. [firedAt] is null while its hold runs or a mute holds it back. */
+@Serializable
+data class AlertDto(
+    val key: String,
+    val severity: String,
+    val title: String,
+    val text: String = "",
+    val since: Long,
+    val firedAt: Long? = null,
+)
+
+/** One try to send a message to a channel. */
+@Serializable
+data class AlertSentDto(
+    val channel: String,
+    val at: Long,
+    val ok: Boolean,
+    val titles: List<String> = emptyList(),
+    val error: String? = null,
+)
+
+/** The result of a test message for one channel. */
+@Serializable
+data class AlertTestResultDto(val channel: String, val ok: Boolean, val error: String? = null)
+
+/** Mutes the alerts for [minutes]. With 0, the mute ends. */
+@Serializable
+data class AlertMuteRequest(val minutes: Int)

@@ -85,6 +85,21 @@ The script does these checks:
 
 The last line is `OK: the trusted node`. On a machine that joined already, the script skips the join.
 
+## Check the alerts
+
+`e2e/verify-alerts.sh` checks the alerts. The harness has a stand-in for a webhook service and for a mail server (`alert-sink`), and the hold is 20 seconds.
+
+```bash
+e2e/verify-alerts.sh
+```
+
+- A test message arrives on both channels, and the API shows only the host of the webhook.
+- With the `wiki` container stopped, one message arrives after the hold. After a start of the container, `Resolved` arrives.
+- With a trusted node: with the mesh namespace of the homelab stopped, the trusted node sends one message with the sender `guard`, and `Resolved` after the start.
+- During a mute, the trusted node sends nothing for an outage.
+
+The last line is `OK: the alerts`.
+
 ## What verify.sh checks
 
 `e2e/verify.sh` does these checks on every node:
