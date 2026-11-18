@@ -63,11 +63,10 @@ If the image has a signature from a release build, the command shows the signatu
 
 1. It pulls the new images of the orchestrator, the mesh agent and the sign-in.
 2. It brings the files of the stack to the new version. See [The files of the stack](#the-files-of-the-stack).
-3. It makes each data folder that is missing: `orchestrator`, `mesh`, `identity`, `sign-in` and `vpn`.
-4. It recreates the orchestrator. Traffic never goes through the orchestrator, so this does not stop access. The script waits up to 120 seconds for the orchestrator to start.
-5. It recreates the mesh agent (`homegap-mesh-agent`). The mesh interface stays up without the agent.
-6. It recreates the sign-in (`homegap-sign-in`). A connected device keeps its tunnel and connects to the sign-in again.
-7. It runs `docker compose up -d --remove-orphans`. This brings the remainder of the stack to the compose file. It also removes each container of a service that the compose file does not have.
+3. It recreates the orchestrator. Traffic never goes through the orchestrator, so this does not stop access. The script waits up to 120 seconds for the orchestrator to start.
+4. It recreates the mesh agent (`homegap-mesh-agent`). The mesh interface stays up without the agent.
+5. It recreates the sign-in (`homegap-sign-in`). A connected device keeps its tunnel and connects to the sign-in again.
+6. It runs `docker compose up -d --remove-orphans`. This brings the remainder of the stack to the compose file. It also removes each container of a service that the compose file does not have.
 
 If the compose files are not valid, the script stops before it restarts a container.
 

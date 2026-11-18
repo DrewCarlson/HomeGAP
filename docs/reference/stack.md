@@ -83,7 +83,7 @@ The `homegap-mesh-agent` service has no network of its own. It is in the network
 
 ## The data folder
 
-Everything that HomeGAP writes is in folders below `HOMEGAP_DATA_DIR` (default `./data`, next to `compose.yml`). The stack has no named volume. `homegap init` and `upgrade.sh` make the folders, with you as their owner.
+Everything that HomeGAP writes is in folders below `HOMEGAP_DATA_DIR` (default `./data`, next to `compose.yml`). The stack has no named volume. `homegap init` makes the folders, with you as their owner.
 
 | Path | Content | Mounted by |
 | --- | --- | --- |
