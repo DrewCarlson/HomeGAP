@@ -20,6 +20,9 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,6 +54,23 @@ class NodeExitService(
     /** The devices that this node admitted itself, while the homelab was away. */
     private var local: List<Mesh.VpnPeer> = emptyList()
 
+    /**
+     * True while the homelab sends this node nothing. The homelab sends the devices of the exit
+     * each 15 seconds, so a longer silence says that it is away.
+     */
+    val homelabAway = MutableStateFlow(false)
+    private var silence: Job? = null
+
+    /** The homelab sent its state, or the exit starts: the wait for the next state starts again. */
+    private fun heard() {
+        homelabAway.value = false
+        silence?.cancel()
+        silence = scope.launch {
+            delay(AWAY_AFTER)
+            homelabAway.value = true
+        }
+    }
+
     /** The devices that the trusted node signed in, while the homelab was away. */
     private var standIn: List<Mesh.VpnPeer> = emptyList()
     private var server: EmbeddedServer<*, *>? = null
@@ -78,6 +98,7 @@ class NodeExitService(
      */
     private suspend fun take(text: String): Mesh.ExitStatus? {
         val state = JSON.decodeFromString<Mesh.NodeState>(text)
+        heard()
         val status = mutex.withLock {
             val exit = current ?: return null
             val wanted = clean(exit, state.peers)
@@ -144,6 +165,7 @@ class NodeExitService(
         check(run("ip", "link", "set", Mesh.EXIT_INTERFACE, "up").ok) { "could not bring the interface up" }
         serveLiveness(exit.port + 1)
         listen(exit.listen)
+        if (silence == null) heard()
     }
 
     private suspend fun remove() {
@@ -264,6 +286,9 @@ class NodeExitService(
     private companion object {
         val JSON = Json { ignoreUnknownKeys = true }
         val COMMAND_TIMEOUT = 15.seconds
+
+        /** Three states of the homelab did not arrive. */
+        val AWAY_AFTER = 45.seconds
         const val NOT_FOUND_EXIT = 127
         const val MAX_BODY = 4 * 1024 * 1024
         val OWNER_ONLY = "600".toInt(8)

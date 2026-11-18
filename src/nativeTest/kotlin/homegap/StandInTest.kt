@@ -9,9 +9,11 @@ import homegap.model.SignInAway
 import homegap.provision.NodeTemplates
 import homegap.provision.Trust
 import homegap.provision.HomelabTraefik
+import homegap.provision.MaintenancePage
 import homegap.provision.Mesh
 import homegap.trust.StandIn
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -129,6 +131,12 @@ class StandInTest {
         val services = yamlToJson(NodeTemplates.dynamicRoutes(away)).jsonObject["http"]!!.jsonObject["services"]!!.jsonObject
         assertContains(services.toString(), "failover")
         assertContains(services["homegap-node-control"].toString(), "http://10.77.0.2:8095")
+        // The maintenance page of the node leaves the name to that second place.
+        val covered = away.copy(maintenanceHosts = away.maintenanceHosts + listOf("vpn.test.example.net", "wiki.test.example.net"))
+        val page = yamlToJson(MaintenancePage.routes(covered)).jsonObject["http"]!!.jsonObject["routers"]!!.jsonObject
+        val rule = page["homegap-maintenance"]!!.jsonObject["rule"]!!.jsonPrimitive.content
+        assertContains(rule, "!Host(`vpn.test.example.net`)")
+        assertFalse("|| Host(`vpn.test.example.net`)" in rule || "(Host(`vpn.test.example.net`)" in rule)
         // The trusted node takes the sign-in from the mesh address of each node.
         val network = Trust.Network("guard", "10.77.0.0/24", 51821, "10.77.0.2", listOf(Mesh.Peer("na1", "k", "10.77.0.10", "203.0.113.10")), "10.78.0.0/24", 51822, "10.78.0.2", "10.78.0.1", "k")
         assertContains(Trust.firewall(network), "-A HG-IN -i hg-mesh -s 10.77.0.10 -p tcp --dport 8095 -j ACCEPT")

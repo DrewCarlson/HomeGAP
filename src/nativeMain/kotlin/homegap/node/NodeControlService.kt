@@ -17,6 +17,7 @@ import homegap.signin.Site
 import homegap.signin.TunnelGateway
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -110,6 +111,8 @@ class NodeControlService(
         private val siteId: Int,
         private val directory: () -> Directory?,
     ) : TunnelGateway {
+        override val away: StateFlow<Boolean> get() = exit.homelabAway
+
         override fun exitNodes(): List<ExitNode> = listOf(ExitNode(siteId, spec.node, spec.host))
 
         override fun exits(roles: List<String>): List<ExitResource> {

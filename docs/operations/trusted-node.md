@@ -216,7 +216,7 @@ When the trusted node takes the sign-in, these things change:
 
 The **Nodes** page shows who signs devices in during an outage. The activity log has an entry in the `sign-in` domain after each change, and `GET /api/status` has the mode in `signInMode`.
 
-During an outage, the trusted node keeps the connection of an app that has a tunnel to the homelab. When the homelab answers again, it ends that connection, and the app connects to the homelab.
+During an outage, the trusted node keeps the connection of an app that has a tunnel to the homelab. When the homelab answers again, it ends that connection, and the app connects to the homelab. A node that signs devices in does the same.
 
 ## The status page during an outage
 
@@ -236,6 +236,7 @@ The homelab is behind its own nodes, so it cannot open a public name as a visito
 
 - A check fails if the connection fails, if TLS fails, or if the status is 500 or more. A name that asks for a sign-in passes.
 - A name that fails is an item under **Needs attention**, and thus an alert. If each name fails through a node, there is one item for that node.
+- If the homelab also sees the service fail on that node, the two items have one cause. You get one message, for the service.
 - The **Nodes** page shows the number of names that answer, and each name that fails with its error.
 - Private names, wildcard names and paused services have no check.
 

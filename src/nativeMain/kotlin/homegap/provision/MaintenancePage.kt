@@ -124,7 +124,7 @@ object MaintenancePage {
      * the connection.
      */
     fun routes(desired: NodeDesired, standIn: String? = null): String {
-        val hosts = desired.maintenanceHosts
+        val hosts = pageHosts(desired)
         if (!covers(desired)) return NOTHING_TO_COVER
         val passthrough = desired.sniRoutes.filter { desired.meshTarget(it) != null }
         // The trusted node has a status page that tells more than the page of the node.
@@ -146,9 +146,15 @@ object MaintenancePage {
     fun trustedRoutes(desired: NodeDesired): String =
         desired.standIn?.let { routes(desired, it) } ?: NOTHING_TO_COVER
 
+    /** The name of the sign-in, if this node or a trusted node answers for it while the homelab is away. */
+    private fun signInAway(desired: NodeDesired): String? = desired.exit?.control?.name ?: desired.signInAway?.name
+
+    /** The names that get the page. The sign-in with a second place does not: the page hides that place. */
+    private fun pageHosts(desired: NodeDesired): List<String> = desired.maintenanceHosts - setOfNotNull(signInAway(desired))
+
     /** The rule for the names that get the page. */
     private fun pageRule(desired: NodeDesired): String {
-        val hosts = desired.maintenanceHosts
+        val hosts = pageHosts(desired)
         val matches = hosts.map { host ->
             if (host.startsWith("*.")) {
                 "HostRegexp(`${NodeTemplates.wildcardRegex(host.removePrefix("*."))}`)"
@@ -157,7 +163,7 @@ object MaintenancePage {
             }
         }
         // The name of the node itself does not need the homelab.
-        val own = listOf(desired.managementHost).filter { it !in hosts }
+        val own = listOfNotNull(desired.managementHost, signInAway(desired)).filter { it !in hosts }
         return "(${matches.joinToString(" || ")})" + own.joinToString("") { " && !Host(`$it`)" }
     }
 
