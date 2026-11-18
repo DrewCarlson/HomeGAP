@@ -1,6 +1,7 @@
 package homegap.trust
 
 import homegap.VERSION
+import homegap.api.OutsideCheckDto
 import homegap.api.TrustedJoinRequestDto
 import homegap.api.TrustedLinkDto
 import homegap.api.TrustedNodeDto
@@ -52,7 +53,12 @@ class TrustedNodes(
         val signIn: Trust.SignIn? = null,
         /** The alert channels for the time that the homelab is away, or null with none. */
         val alerts: Trust.Alerts? = null,
+        /** The status page and the checks from outside. */
+        val outside: Outside = Outside(),
     )
+
+    /** What a trusted node shows and checks for the public: the status page, and each public name through each node. */
+    class Outside(val statusPage: Trust.StatusPage? = null, val probes: List<Trust.Probe> = emptyList())
 
     /** The address of the join, and true if no node can read what goes through it. */
     class JoinAddress(val base: String, val private: Boolean)
@@ -161,7 +167,17 @@ class TrustedNodes(
         }
         val home = joined.mapNotNull { (id, node) ->
             val network = network(ctx, id, node) ?: return@mapNotNull null
-            val text = Signed.JSON.encodeToString(Trust.State(network, VERSION, images(ctx.cfg), ctx.tls[id], ctx.signIn?.copy(node = id), ctx.alerts))
+            val state = Trust.State(
+                network = network,
+                version = VERSION,
+                images = images(ctx.cfg),
+                tls = ctx.tls[id],
+                signIn = ctx.signIn?.copy(node = id),
+                alerts = ctx.alerts,
+                statusPage = ctx.outside.statusPage,
+                probes = ctx.outside.probes,
+            )
+            val text = Signed.JSON.encodeToString(state)
             node.keys?.let { Trust.HomePeer(id, it.trust, network.trustAddress, text) }
         }
         return Trust.Plan(
@@ -261,6 +277,8 @@ class TrustedNodes(
             via = reached?.status?.via,
             version = reached?.status?.version,
             signIn = reached?.status?.signIn == true,
+            checks = reached?.status?.checks.orEmpty().map { OutsideCheckDto(it.name, it.node, it.ok, it.status, it.millis, it.error) },
+            checkedAt = reached?.status?.checkedAt?.takeIf { it > 0 },
             outOfDate = joined && reached?.status?.images?.let { it != images(cfg) } == true,
             updateService = reached?.status?.updateService == true,
             links = reached?.status?.links.orEmpty().map { link ->

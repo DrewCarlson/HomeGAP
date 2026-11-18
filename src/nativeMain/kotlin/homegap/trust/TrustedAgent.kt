@@ -39,10 +39,12 @@ import io.ktor.server.request.host
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
@@ -85,6 +87,14 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
 
     /** The sign-in for the time that the homelab is away. The run of the agent makes it. */
     private var signIn: TrustedSignIn? = null
+
+    /** The status page and the checks from outside, from the last state of the homelab. */
+    @Volatile private var outside: Trust.State? = null
+
+    @Volatile private var checks: List<Trust.Check> = emptyList()
+
+    @Volatile private var checkedAt = 0L
+    private var links: List<Trust.Link> = emptyList()
 
     /** The alerts for the time that the homelab is away. A webhook goes out through libcurl, as on the homelab. */
     private val alerts = TrustedAlerts(
@@ -129,8 +139,10 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
                 if (failure == null) applied = wanted
             }
             runCatchingCancellable { signIn?.refresh() }
-            runCatchingCancellable { alerts.tick(TrustedAlerts.Seen(current.node, heardAt, linksOf(current, links))) }
+            this@TrustedAgent.links = linksOf(current, links)
+            runCatchingCancellable { alerts.tick(TrustedAlerts.Seen(current.node, heardAt, this@TrustedAgent.links)) }
                 .onFailure { logger.error { "the alerts stopped for a moment: ${it.message}" } }
+            checkOutside()
             status = Trust.Status(
                 node = current.node,
                 version = VERSION,
@@ -141,6 +153,8 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
                 request = request,
                 certificateEnds = certificateEnds,
                 signIn = signIn?.ready == true,
+                checks = checks,
+                checkedAt = checkedAt,
                 updateService = Files.readTextOrNull("$dir/${TrustedStack.UPDATE_SERVICE_FILE}")?.trim() == "yes",
             )
             withTimeoutOrNull(INTERVAL) { changes.receive() }
@@ -311,6 +325,7 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
             }
         }.start(wait = false)
         servePage()
+        serveStatus()
     }
 
     /**
@@ -433,6 +448,61 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
         runCatching { signIn?.apply(state.signIn) }.onFailure { logger.error { "cannot keep the sign-in: ${it.message}" } }
         runCatching { signInRoutes(state.signIn?.name) }
         alerts.apply(state.alerts)
+        outside = state
+    }
+
+    /**
+     * Opens each public name through each node, one round in a minute. The round runs beside the
+     * agent, so a name that does not answer holds nothing back.
+     */
+    private fun CoroutineScope.checkOutside() {
+        val probes = outside?.probes.orEmpty()
+        val due = nowMillis() - checkedAt >= CHECK_EVERY.inWholeMilliseconds
+        if (probes.isEmpty() || !due || checking) return
+        checking = true
+        launch {
+            try {
+                checks = OutsideChecks.run(probes)
+                checkedAt = nowMillis()
+            } finally {
+                checking = false
+            }
+        }
+    }
+
+    @Volatile private var checking = false
+    private val startedAt = nowMillis()
+
+    /**
+     * The status page for the nodes, which send its name here while they do not reach the
+     * homelab. A node ends TLS for that name, so the request comes over the mesh.
+     */
+    private fun serveStatus() {
+        embeddedServer(
+            CIO,
+            configure = {
+                reuseAddress = true
+                connector {
+                    host = "0.0.0.0"
+                    port = Trust.STATUS_PORT
+                }
+            },
+        ) {
+            routing {
+                route("{...}") {
+                    handle {
+                        val page = outside?.statusPage ?: return@handle call.respond(HttpStatusCode.NotFound)
+                        // After a start, the agent gives the homelab the same time as after a state.
+                        val heard = maxOf(heardAt, startedAt)
+                        val away = heard.takeIf { nowMillis() - it >= HEARD_WITHIN.inWholeMilliseconds }
+                        val view = TrustedStatusPage.View(page, network?.node.orEmpty(), away, heardAt, links)
+                        call.response.headers.append("Cache-Control", "no-store")
+                        val status = if (away == null) HttpStatusCode.OK else HttpStatusCode.ServiceUnavailable
+                        call.respondText(TrustedStatusPage.render(view), ContentType.Text.Html, status)
+                    }
+                }
+            }
+        }.start(wait = false)
     }
 
     /** Sends the name of the sign-in to the sign-in of this node. Each other name gets the page. */
@@ -478,6 +548,9 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
 
         /** How long the node keeps a carrier that has a link while the homelab sends nothing. */
         val CARRIER_PATIENCE = 45.seconds
+
+        /** One round of the checks from outside in this time. */
+        val CHECK_EVERY = 60.seconds
 
         /** The homelab sends its state each 15 seconds. Without one for this long, the tunnel does not work. */
         val HEARD_WITHIN = 40.seconds

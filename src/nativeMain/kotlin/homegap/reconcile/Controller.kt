@@ -265,7 +265,24 @@ class Controller(
             Mesh.Peer(node.id, key, Mesh.nodeAddress(cfg.mesh, slot), node.meshEndpoint())
         }
         val key = homelabMesh.status()?.trustKey
-        return TrustedNodes.Context(cfg, edges, key, trustTls, standInSpec(cfg), trustedAlerts(cfg))
+        return TrustedNodes.Context(cfg, edges, key, trustTls, standInSpec(cfg), trustedAlerts(cfg), outside(cfg))
+    }
+
+    /**
+     * The status page for the time that the homelab is away, and each public name through each
+     * node that serves it, for the checks of the trusted node from outside.
+     */
+    private fun outside(cfg: AppConfig): TrustedNodes.Outside {
+        val page = Trust.StatusPage(cfg.statusPage.title, cfg.domain).takeIf { cfg.statusPage.enabled }
+        val services = desired?.services.orEmpty()
+            .filter { it.isHttpLike() && !it.hostname.startsWith("*") && it.access == Access.PUBLIC && !it.paused }
+        val probes = cfg.nodes.flatMap { node ->
+            val address = node.ipv4() ?: node.publicIpv6
+            services.filter { it.servesNode(node.id) }.mapNotNull { service ->
+                address?.let { Trust.Probe(service.hostname, node.id, it) }
+            }
+        }
+        return TrustedNodes.Outside(page, probes.distinct().sortedWith(compareBy({ it.name }, { it.node })))
     }
 
     /** The alerts of the homelab. */

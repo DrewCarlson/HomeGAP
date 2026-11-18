@@ -30,6 +30,12 @@ private const val EXPIRY_ID = "certificates:expiry"
 private const val TRUSTED_ROUTE = "nodes"
 private const val TRUSTED_JOINED = "joined"
 
+/** The trusted node does one round of checks from outside in a minute. An older round is not news. */
+private const val OUTSIDE_FRESH_MS = 5 * 60_000L
+
+/** The most items for names that fail through one node. */
+private const val OUTSIDE_ITEMS = 5
+
 private fun renewalIsLate(issued: IssuedCertificateDto, nowSeconds: Long) =
     renewalIsLate(notAfter = issued.notAfter, renewAt = issued.renewAt, nowSeconds = nowSeconds)
 
@@ -115,6 +121,32 @@ private class AttentionList(private val snapshot: StatusSnapshot, private val si
             val detail = certificate.error ?: "the order failed"
             val title = "The certificate of the trusted node $id cannot be ordered"
             add(Finding("trusted:$id:certificate", Health.DEGRADED, title, detail, TRUSTED_ROUTE, id))
+        }
+        addOutsideItems(node)
+    }
+
+    /**
+     * What the trusted node saw from outside: a public name that does not answer through a node.
+     * If no name answers through a node, one item says so. An old round says nothing.
+     */
+    private fun addOutsideItems(node: TrustedNodeDto) {
+        val fresh = node.checkedAt?.let { snapshot.generatedAt - it < OUTSIDE_FRESH_MS } == true
+        if (!fresh) return
+        for ((edge, checks) in node.checks.groupBy { it.node }) {
+            val failing = checks.filter { !it.ok }
+            val cause = "node:$edge:down"
+            val seen = "seen by the trusted node ${node.id}"
+            if (failing.size == checks.size && checks.size > 1) {
+                val detail = "$seen: ${failing.first().error.orEmpty()}"
+                val title = "No public name answers through $edge from outside"
+                add(Finding("outside:$edge", Health.DEGRADED, title, detail, TRUSTED_ROUTE, edge, cause))
+                continue
+            }
+            for (check in failing.take(OUTSIDE_ITEMS)) {
+                val title = "${check.name} does not answer through $edge from outside"
+                val detail = "$seen: ${check.error.orEmpty()}"
+                add(Finding("outside:${check.name}:$edge", Health.DEGRADED, title, detail, "services", parent = cause))
+            }
         }
     }
 

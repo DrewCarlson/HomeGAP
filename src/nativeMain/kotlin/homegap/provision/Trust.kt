@@ -27,6 +27,9 @@ object Trust {
     const val AGENT_PORT = 8093
     const val STATE_PATH = "/state"
 
+    /** The TCP port of the mesh address of a trusted node where its agent serves the status page to the nodes. */
+    const val STATUS_PORT = 8096
+
     /** The tunnel is inside the mesh, so its packets are smaller. */
     const val MTU = 1340
 
@@ -84,6 +87,30 @@ object Trust {
         val signIn: SignIn? = null,
         /** With this, the node tells the owner when the homelab is away. */
         val alerts: Alerts? = null,
+        /** With this, the node shows the status page while the homelab is away. */
+        val statusPage: StatusPage? = null,
+        /** The public names that the node opens through each node, as a visitor does. */
+        val probes: List<Probe> = emptyList(),
+    )
+
+    /** The heading of the status page and the name of the homelab on it. */
+    @Serializable
+    data class StatusPage(val title: String, val name: String)
+
+    /** A public name to open through the node [node], at the public [address] of that node. */
+    @Serializable
+    data class Probe(val name: String, val node: String, val address: String)
+
+    /** What a trusted node saw when it opened [name] through [node] from outside. */
+    @Serializable
+    data class Check(
+        val name: String,
+        val node: String,
+        val ok: Boolean,
+        /** The status of the answer, or 0 with no answer. */
+        val status: Int = 0,
+        val millis: Long = 0,
+        val error: String? = null,
     )
 
     /**
@@ -165,6 +192,9 @@ object Trust {
         val certificateEnds: Long? = null,
         /** True if the node can sign devices in while the homelab is away. */
         val signIn: Boolean = false,
+        /** The last round of the checks from outside, and its time (epoch ms). */
+        val checks: List<Check> = emptyList(),
+        val checkedAt: Long = 0,
     )
 
     /** A trusted node as the mesh agent of the homelab needs it. [state] is the text to send it. */
@@ -249,10 +279,12 @@ object Trust {
         appendLine("-A HG-IN -i ${Mesh.INTERFACE} -p icmp -j ACCEPT")
         appendLine("-A HG-IN -i $INTERFACE -p icmp -j ACCEPT")
         appendLine("-A HG-IN -i $INTERFACE -s ${network.homelabTrust} -p tcp --dport $AGENT_PORT -j ACCEPT")
-        // A node sends the names that it passes through here while it does not reach the homelab.
+        // A node sends the names that it passes through here while it does not reach the homelab,
+        // and the requests for the status page, which the node ends TLS for.
         for (edge in network.edges.sortedBy { it.address }) {
-            val stream = "-i ${Mesh.INTERFACE} -s ${edge.address} -p tcp --dport ${MaintenancePage.STAND_IN_PORT}"
-            appendLine("-A HG-IN $stream -j ACCEPT")
+            for (port in listOf(MaintenancePage.STAND_IN_PORT, STATUS_PORT)) {
+                appendLine("-A HG-IN -i ${Mesh.INTERFACE} -s ${edge.address} -p tcp --dport $port -j ACCEPT")
+            }
         }
         appendLine("-A HG-IN -j DROP")
         appendLine("-A HG-FWD -j DROP")

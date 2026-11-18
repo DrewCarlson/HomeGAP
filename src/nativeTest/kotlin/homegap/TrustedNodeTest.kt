@@ -4,6 +4,9 @@ import homegap.acme.CertNames
 import homegap.acme.Csr
 import homegap.acme.NodeCertificate
 import homegap.acme.TrustedCertificate
+import homegap.api.OutsideCheckDto
+import homegap.api.StatusSnapshot
+import homegap.api.TrustedNodeDto
 import homegap.config.AppConfig
 import homegap.config.ConfigLoader
 import homegap.identity.IdentityStore
@@ -18,6 +21,7 @@ import homegap.provision.MaintenancePage
 import homegap.provision.Mesh
 import homegap.provision.Trust
 import homegap.reconcile.ReconcileLog
+import homegap.reconcile.attentionItems
 import homegap.signin.SignInServer
 import homegap.state.StateStore
 import homegap.trust.CheckCode
@@ -25,6 +29,7 @@ import homegap.trust.JoinReply
 import homegap.trust.TrustedNodes
 import homegap.trust.TrustedSetup
 import homegap.trust.TrustedStack
+import homegap.trust.TrustedStatusPage
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -332,7 +337,9 @@ class TrustedNodeTest {
         assertContains(rules, "-A HG-IN -i hg-mesh -s 10.77.0.10 -p tcp --dport 443 -j ACCEPT")
         assertContains(rules, "-A HG-IN -j DROP")
         assertContains(rules, "-A HG-FWD -j DROP")
-        assertEquals(2, rules.lines().count { "--dport" in it })
+        // And the requests for the status page, which the node ends TLS for.
+        assertContains(rules, "-A HG-IN -i hg-mesh -s 10.77.0.10 -p tcp --dport 8096 -j ACCEPT")
+        assertEquals(3, rules.lines().count { "--dport" in it })
     }
 
     @Test
@@ -360,6 +367,59 @@ class TrustedNodeTest {
         assertEquals(own, yamlToJson(MaintenancePage.trustedRoutes(standIn)).jsonObject["http"])
         val probe = Json.parseToJsonElement(MaintenancePage.probes(standIn)).jsonObject["trusted"]!!.jsonArray.single()
         assertEquals("10.77.0.2:443", probe.jsonObject["address"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun aNodeSendsTheStatusPageToTheTrustedNodeWhileTheHomelabIsAway() {
+        val cfg = ConfigLoader.parse("$TEST_CONFIG\nstatus_page:\n  enabled: true\n")
+        val desired = Planner.plan(cfg, listOf(TRAEFIK)).nodes.getValue("na1")
+        val own = yamlToJson(MaintenancePage.routes(desired)).jsonObject["http"]!!.jsonObject
+        assertFalse("homegap-status-away" in own["routers"]!!.jsonObject)
+
+        val http = yamlToJson(MaintenancePage.trustedRoutes(desired.copy(standIn = "10.77.0.2"))).jsonObject["http"]!!.jsonObject
+        val router = http["routers"]!!.jsonObject["homegap-status-away"]!!.jsonObject
+        val rule = router["rule"]!!.jsonPrimitive.content
+        assertEquals("Host(`status.test.example.net`) || Host(`status-na1.test.example.net`)", rule)
+        // The node ends TLS for the name, and the request goes over the mesh.
+        assertTrue(router["tls"]!!.jsonObject.isEmpty())
+        assertContains(http["services"]!!.jsonObject["homegap-status-away"].toString(), "http://10.77.0.2:8096")
+        assertContains(Trust.firewall(network()), "-A HG-IN -i hg-mesh -s 10.77.0.10 -p tcp --dport 8096 -j ACCEPT")
+    }
+
+    @Test
+    fun theStatusPageOfTheTrustedNodeSaysSinceWhenTheHomelabIsAway() {
+        val page = Trust.StatusPage("Status <of> home", "test.example.net")
+        val links = listOf(Trust.Link("na1", handshakeAt = 1_794_889_900), Trust.Link("as1", handshakeAt = 0))
+        val away = TrustedStatusPage.View(page, "guard", awaySince = 1_794_889_845_000, heardAt = 1_794_889_845_000, links = links)
+        val html = TrustedStatusPage.render(away, now = 1_794_889_960_000)
+        assertContains(html, "test.example.net does not answer")
+        assertContains(html, "away since 2026-11-17 04:30 UTC")
+        assertContains(html, "<b>na1</b><span class=\"ok\">answers</span>")
+        assertContains(html, "<b>as1</b><span class=\"down\">no answer</span>")
+        assertContains(html, "Status &lt;of&gt; home")
+        assertContains(html, "Served by guard")
+        assertFalse("<script" in html)
+        val back = TrustedStatusPage.View(page, "guard", awaySince = null, heardAt = 1_794_889_950_000, links = links)
+        assertContains(TrustedStatusPage.render(back, now = 1_794_889_960_000), "test.example.net answers")
+    }
+
+    @Test
+    fun aNameThatFailsFromOutsideIsAnAttentionItem() {
+        fun check(name: String, node: String, ok: Boolean) = OutsideCheckDto(name, node, ok, error = "timed out".takeIf { !ok })
+        val joined = TrustedNodeDto("guard", "joined", reachable = true, reachedAt = 1000, checkedAt = 1000)
+        fun items(checks: List<OutsideCheckDto>, at: Long = 2000): List<String> {
+            val snapshot = StatusSnapshot(at, "0.1.0", dryRun = false, project = "p", domain = "d", paused = false)
+                .copy(trustedNodes = listOf(joined.copy(checks = checks)))
+            return attentionItems(snapshot, emptyMap()).map { it.id }
+        }
+        val one = listOf(check("wiki.d", "na1", ok = false), check("git.d", "na1", ok = true), check("wiki.d", "as1", ok = true))
+        assertEquals(listOf("outside:wiki.d:na1"), items(one))
+        // No name answers through the node: one item for the node.
+        val all = listOf(check("wiki.d", "na1", ok = false), check("git.d", "na1", ok = false), check("wiki.d", "as1", ok = true))
+        assertEquals(listOf("outside:na1"), items(all))
+        assertTrue(items(one.map { it.copy(ok = true) }).isEmpty())
+        // A round that is ten minutes old says nothing.
+        assertTrue(items(one, at = 1000 + 10 * 60_000).isEmpty())
     }
 
     @Test

@@ -82,8 +82,9 @@ guard sh -c "[ ! -e $DIR/state/join.json ]" || fail "the ticket of the join is s
 echo "--- a node carries the tunnel and cannot read it (expect a DNAT rule for the tunnel port, and WireGuard inside)"
 VIA=$(api "$API/trusted" | field via)
 docker compose exec -T "node-$VIA" iptables -t nat -S HG-RAW | grep -- '--dport 51822' || fail "the node has no rule for the tunnel"
-docker compose exec -T mesh-agent wg show hg-trust | grep -E 'endpoint|latest handshake|allowed ips'
-docker compose exec -T mesh-agent wg show hg-trust endpoints | grep -q '10\.77\.0\.1[0-9]:51822' || fail "the tunnel does not come through a node"
+# After a start of the mesh namespace, the homelab learns the node from the first packet of the trusted node.
+until ENDPOINT=$(docker compose exec -T mesh-agent wg show hg-trust endpoints); grep '10\.77\.0\.1[0-9]:51822' <<<"$ENDPOINT" >/dev/null; do sleep 3; done
+docker compose exec -T mesh-agent wg show hg-trust | { grep -E 'endpoint|latest handshake|allowed ips' || true; }
 
 echo "--- the namespace of the machine takes only the state of the homelab"
 guard docker exec homegap-trusted-agent iptables -S HG-IN
@@ -121,7 +122,9 @@ for node in na1:172.30.0.10 as1:172.30.0.11; do
   id=${node%%:*}; ip=${node#*:}
   watch_says "$id" "the trusted node shows the page"
   for name in test.example.net media.test.example.net git.test.example.net; do
-    ANSWER=$(get "$name" "$ip")
+    # The Traefik of the node needs a moment to load the route that the watch wrote.
+    TRIES=0
+    until ANSWER=$(get "$name" "$ip" || true); grep -q '< HTTP/2 503' <<<"$ANSWER" || [ "$TRIES" -ge 10 ]; do sleep 2; TRIES=$((TRIES + 1)); done
     grep -q '< HTTP/2 503' <<<"$ANSWER" || fail "$name through $id is not a 503"
     grep -q 'issuer: CN=Pebble' <<<"$ANSWER" || fail "$name through $id has no certificate of the ACME server"
     grep -q 'Served by guard' <<<"$ANSWER" || fail "$name through $id is not the page of the trusted node"
@@ -133,6 +136,17 @@ done
 echo "--- the trusted node signs devices in (expect its certificate and a healthy sign-in through each node)"
 for ip in 172.30.0.10 172.30.0.11; do signin_from "$ip" "Pebble"; done
 echo "the trusted node answers the sign-in through both nodes"
+echo "--- the status page comes from the trusted node and says that the homelab is away (expect 503 through each node)"
+status_page() { v sh -c "curl -sS -w '\n%{http_code}' --cacert /certs/trust.pem --resolve status.test.example.net:443:$1 https://status.test.example.net/" || true; }
+for ip in 172.30.0.10 172.30.0.11; do
+  # A node sees the outage before the trusted node does: the page says "away" after 40 seconds with no word of the homelab.
+  TRIES=0
+  until PAGE=$(status_page "$ip"); grep -q 'test.example.net does not answer' <<<"$PAGE" || [ "$TRIES" -ge 30 ]; do sleep 3; TRIES=$((TRIES + 1)); done
+  grep -q 'test.example.net does not answer' <<<"$PAGE" || fail "the status page through $ip does not say that the homelab is away"
+  grep -q 'Served by guard' <<<"$PAGE" || fail "the status page through $ip is not from the trusted node"
+  [ "$(tail -1 <<<"$PAGE")" = 503 ] || fail "the status page through $ip has the status $(tail -1 <<<"$PAGE")"
+done
+echo "the trusted node serves the status page through both nodes"
 echo "--- a name that the node terminates keeps the page of the node (expect 503)"
 v sh -c "curl -sS -o /dev/null -w '%{http_code}\n' --cacert /certs/trust.pem --resolve wiki.test.example.net:443:172.30.0.10 https://wiki.test.example.net/"
 
@@ -155,6 +169,17 @@ signin_from 172.30.0.10 "HomeGAP E2E CA"
 echo "the homelab has the sign-in again"
 until api "$API/trusted" | field reachable | grep -qx True; do sleep 3; done
 VIA=$(api "$API/trusted" | field via)
+
+echo "--- the trusted node opens each public name through each node, as a visitor does (expect each check ok)"
+until api "$API/trusted" | python3 -c "
+import json,sys,time
+n=[x for x in json.load(sys.stdin) if x['id']=='guard'][0]
+fresh = n.get('checkedAt') and time.time()*1000 - n['checkedAt'] < 90000
+sys.exit(0 if fresh and n['checks'] and all(c['ok'] for c in n['checks']) else 1)"; do sleep 5; done
+api "$API/trusted" | python3 -c "
+import json,sys
+c=[x for x in json.load(sys.stdin) if x['id']=='guard'][0]['checks']
+print(len(c), 'checks, all ok:', sorted({x['name'] for x in c})[:4], '... through', sorted({x['node'] for x in c}))"
 
 echo "--- the carrier goes away: the tunnel moves to the other node (expect another carrier, then reachable)"
 OTHER=$([ "$VIA" = na1 ] && echo as1 || echo na1)

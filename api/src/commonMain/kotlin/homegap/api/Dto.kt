@@ -80,6 +80,20 @@ data class TrustedNodeDto(
     val certificate: TrustedCertificateDto? = null,
     /** True if the node can sign devices in while the homelab is away. */
     val signIn: Boolean = false,
+    /** What the node saw when it opened each public name through each node, and the time of that round (epoch ms). */
+    val checks: List<OutsideCheckDto> = emptyList(),
+    val checkedAt: Long? = null,
+)
+
+/** One check from outside: the trusted node opened [name] through [node], as a visitor does. */
+@Serializable
+data class OutsideCheckDto(
+    val name: String,
+    val node: String,
+    val ok: Boolean,
+    val status: Int = 0,
+    val millis: Long = 0,
+    val error: String? = null,
 )
 
 /**

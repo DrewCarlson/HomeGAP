@@ -127,9 +127,11 @@ object MaintenancePage {
         val hosts = desired.maintenanceHosts
         if (!covers(desired)) return NOTHING_TO_COVER
         val passthrough = desired.sniRoutes.filter { desired.meshTarget(it) != null }
+        // The trusted node has a status page that tells more than the page of the node.
+        val status = standIn?.let { address -> desired.statusRedirect?.let { StatusAway(it.toList(), address) } }
         val root = buildJsonObject {
             if (hosts.isNotEmpty()) {
-                putJsonObject("http") { putPageRoute(pageRule(desired)) }
+                putJsonObject("http") { putPageRoute(pageRule(desired), status) }
             }
             if (passthrough.isNotEmpty()) {
                 // Nothing listens on the closed port, so Traefik closes the connection of the viewer.
@@ -159,8 +161,15 @@ object MaintenancePage {
         return "(${matches.joinToString(" || ")})" + own.joinToString("") { " && !Host(`$it`)" }
     }
 
-    /** The HTTP router that sends the covered names to the page. */
-    private fun JsonObjectBuilder.putPageRoute(rule: String) {
+    /** The names of the status page on a node, and the mesh address of the trusted node that serves it. */
+    private class StatusAway(val hosts: List<String>, val address: String)
+
+    /**
+     * The HTTP router that sends the covered names to the page. With [status], the names of the
+     * status page go to the trusted node, over the mesh: the node ends TLS for them.
+     */
+    @Suppress("HttpUrlsUsage") // The page is on the network of the stack of the node, and the mesh encrypts the other hop.
+    private fun JsonObjectBuilder.putPageRoute(rule: String, status: StatusAway?) {
         putJsonObject("routers") {
             putJsonObject("homegap-maintenance") {
                 putJsonArray("entryPoints") { add("websecure") }
@@ -169,10 +178,19 @@ object MaintenancePage {
                 put("priority", PRIORITY)
                 putJsonObject("tls") {}
             }
+            if (status != null) {
+                putJsonObject("homegap-status-away") {
+                    putJsonArray("entryPoints") { add("websecure") }
+                    put("rule", status.hosts.joinToString(" || ") { "Host(`$it`)" })
+                    put("service", "homegap-status-away")
+                    put("priority", PRIORITY + 1)
+                    putJsonObject("tls") {}
+                }
+            }
         }
         putJsonObject("services") {
-            @Suppress("HttpUrlsUsage") // The page is on the network of the stack of the node.
             putJsonObject("homegap-maintenance") { putLoadBalancer("url", "http://$CONTAINER:$PORT") }
+            status?.let { putJsonObject("homegap-status-away") { putLoadBalancer("url", "http://${it.address}:${Trust.STATUS_PORT}") } }
         }
     }
 

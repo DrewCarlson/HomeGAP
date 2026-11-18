@@ -143,7 +143,11 @@ class TrustedNodeActions(
             request != null -> "from ${request.from}, ${ago(request.at, now)}"
             node.state == JOINED && node.reachable && node.outOfDate && node.updateService -> "its update service runs"
             node.state == JOINED && node.reachable && node.outOfDate -> "its owner runs update.sh on the machine"
-            node.state == JOINED && node.reachable -> "${node.meshAddress.orEmpty()} · through ${node.via ?: "no node"}"
+            node.state == JOINED && node.reachable -> listOfNotNull(
+                node.meshAddress,
+                "through ${node.via ?: "no node"}",
+                node.checks.takeIf { it.isNotEmpty() }?.let { checks -> "${checks.count { it.ok }} of ${checks.size} names answer from outside" },
+            ).joinToString(" · ")
             node.state == JOINED && reached != null -> "last answer ${ago(reached, now)}"
             node.state == JOINED -> "no answer through the tunnel yet"
             node.state == "invited" -> "the invite waits for the machine"

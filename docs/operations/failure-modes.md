@@ -23,7 +23,7 @@ The maintenance service on each node checks every 2 seconds that the homelab ans
 | A passthrough site, with a [trusted node](trusted-node.md) that the node reaches | The node sends the stream to the trusted node, which shows the "back shortly" page with status 503 and a valid certificate. The node still reads nothing. |
 | A passthrough site, with no trusted node | It closes the connection immediately. The node has no certificate for the name, so it cannot show a page. |
 | A raw TCP or UDP port | The connection fails. |
-| The status page and the speed test | The node shows the "back shortly" page. |
+| The status page and the speed test | The node shows the "back shortly" page. With a [trusted node](trusted-node.md#the-status-page-during-an-outage), the status page comes from the trusted node and says since when the homelab is away. |
 
 When the homelab answers two checks in a row, the node removes the page.
 

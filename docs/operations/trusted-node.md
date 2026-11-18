@@ -201,6 +201,27 @@ What changes for you when the trusted node takes the sign-in:
 
 The **Nodes** page shows nothing new for this. The activity log has an entry in the `sign-in` domain after each change, and the status (`GET /api/status`) has the mode in `signInMode`.
 
+## The status page during an outage
+
+With `status_page.enabled`, a node shows its "back shortly" page for the status page while the homelab is away. That page says nothing about the outage.
+
+With a trusted node, the node sends the names of the status page to the trusted node, over the mesh. The node still ends TLS for those names. The page of the trusted node says:
+
+- since when the homelab is away,
+- which nodes answer the trusted node,
+- the time of the last word of the homelab.
+
+The page is plain HTML with no script, and it loads again each 30 seconds. Its status is 503 while the homelab is away.
+
+## Checks from outside
+
+The homelab cannot open its own public names as a visitor does, because it is behind its own front. The trusted node can. Once in a minute, it opens each public name through each node: it connects to the public address of the node with the name, and reads the status of the answer.
+
+- A check fails if the connection or TLS fails, or if the status is 500 or more. A name that asks for a sign-in works.
+- The **Nodes** page shows how many names answer from outside.
+- A name that fails is an item under **Needs attention**, and so an alert. If no name answers through a node, there is one item for that node.
+- A private name and a wildcard are not in the checks.
+
 ## Limits
 
 - This version takes one trusted node.
