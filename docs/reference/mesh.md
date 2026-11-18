@@ -52,8 +52,8 @@ A [trusted node](../operations/trusted-node.md) is a member of the mesh with no 
 The homelab and a trusted node talk through a second WireGuard tunnel, `hg-trust`, inside the mesh:
 
 1. The trusted node sends the packets of the tunnel to the mesh address of a node, on `mesh.trust_port`.
-2. That node sends them on to the same port of the homelab. A rule of its firewall does this, only for the mesh address of the trusted node.
-3. The homelab answers where the last valid packet came from, so it needs no setting.
+2. A firewall rule of that node forwards them to the same port of the homelab. The rule accepts only the mesh address of the trusted node.
+3. The homelab sends its answers to the node that the last valid packet came from.
 
 The node carries packets that it cannot read: WireGuard of the tunnel encrypts them between the homelab and the trusted node.
 
@@ -62,7 +62,7 @@ The node carries packets that it cannot read: WireGuard of the tunnel encrypts t
 | The homelab | `10.78.0.1` |
 | The first trusted node | `10.78.0.2` |
 
-The trusted node selects the node that carries the tunnel. The homelab sends the trusted node its state four times a minute. If nothing arrives for 40 seconds, the trusted node takes the next node that it has a link to. The **Nodes** page shows the node that carries the tunnel.
+The trusted node selects the node that carries the tunnel. The homelab sends the trusted node its state every 15 seconds. If no state arrives for 40 seconds, the trusted node uses the next node that it has a link to. The **Nodes** page shows the node that carries the tunnel.
 
 Through the tunnel, the homelab sends the trusted node its place on the networks, its certificate and the images of its stack. The trusted node answers with its links, its certificate request and the images that it runs.
 

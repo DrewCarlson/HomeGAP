@@ -108,7 +108,7 @@ See [Trusted node](../operations/trusted-node.md).
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/trusted` | Returns each trusted node with its state: `new`, `invited`, `asked`, `declined` or `joined`. A node that a machine asks to join as has `request`, with the address of the machine and its check code. |
+| `GET /api/trusted` | Returns each trusted node with its state: `new`, `invited`, `asked`, `declined` or `joined`. While a machine waits for your answer, the node has `request`: the address of the machine and its check code. |
 | `POST /api/trusted/{id}/invite` | Makes an invite, which ends an older one. A node that the config does not have goes into `trusted_nodes` first. The answer has `command`, the one line for the machine, `expiresAt` and `note`, which says who can read the join. HomeGAP does not keep the token of the command. |
 | `POST /api/trusted/{id}/accept` | Accepts the machine that asks to join. |
 | `POST /api/trusted/{id}/decline` | Refuses the machine that asks to join. Its invite ends. |

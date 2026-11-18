@@ -107,7 +107,9 @@ A node holds no SSH key, no Bunny key and no key that signs for the homelab. It 
 During an outage of the homelab, a node with an exit signs devices in itself, with a HomeGAP password. It signs such a session with its own key, which the directory does not name. Thus the session gives the exit of that node and nothing at home. The firewall of the node accepts this sign-in only from a Docker network of the node, where its Traefik is. A block during an outage reaches a node only after the homelab is back.
 
 !!! danger "Warning"
-    A node ends TLS for the name of the sign-in. A person with root on a node can read the passwords that users type there. That person can also read the session tokens of the devices that connect through it. With a token, that person can act as its user, with the rights of that user, until you block the user. The password hashes on a node are also open to an offline attack. Use `sign_in.oidc` with a second factor, and rent nodes only from providers that you trust. With a [trusted node](../operations/trusted-node.md#the-sign-in-during-an-outage) that has the sign-in, a node passes the name of the sign-in through and holds no directory. Then this warning applies to the trusted node, and to no node.
+    A node ends TLS for the name of the sign-in. A person with root on a node can read the passwords that users type there. That person can also read the session tokens of the devices that connect through it. With a token, that person can act as its user, with the rights of that user, until you block the user. The password hashes on a node are also open to an offline attack. Use `sign_in.oidc` with a second factor, and rent nodes only from providers that you trust.
+
+A [trusted node](../operations/trusted-node.md#the-sign-in-during-an-outage) can take the sign-in from the nodes. A node then passes the name of the sign-in through and holds no directory, and this warning applies to the trusted node only.
 
 ## What a trusted node holds and can do
 
@@ -117,16 +119,18 @@ A trusted node is a machine that you select, with no public name and no open por
 - Its own mesh key, the key of its tunnel to the homelab, and a key for signatures.
 - The public key of the homelab.
 
-With alert channels in the config, it also holds each channel with its secret: the address of a webhook and the password of the mail server. It needs them to tell you that the homelab is away. The homelab sends them through the tunnel, and they are in the description of the mesh in `data/mesh`, which only the orchestrator and the mesh agent read.
+With alert channels in the config, it also holds each channel with its secret: the address of a webhook and the password of the mail server. It needs them to send a message while the homelab is away. The homelab sends them through the tunnel. On the homelab, they are in the description of the mesh in `data/mesh`, which only the orchestrator and the mesh agent read.
 
 A trusted node holds no SSH key, no Bunny key and no key that signs for the homelab. It gets its place on the networks only after you accept its join, and it accepts only an answer with the signature of the homelab.
 
-- **Its network.** The stack publishes no port, and the firewall of its namespace refuses each connection from the network of the machine. From the mesh, it takes only the streams that a node sends to its Traefik. From the tunnel, it takes only the state of the homelab.
-- **The tunnel.** The homelab and the trusted node cannot reach each other directly. A node carries their WireGuard tunnel over the mesh. The node carries packets that it cannot read.
-- **The join.** Behind a wildcard front door in passthrough mode, the join goes to a name that the nodes pass through, so no node reads the invite or the request. In each other case, a node ends TLS for the join. Then compare the check code before you accept.
+| Part | Protection |
+| --- | --- |
+| Its network | The stack publishes no port, and the firewall of its namespace refuses each connection from the network of the machine. From the mesh, it accepts only the streams for its Traefik and the requests for the status page, from the nodes. From the tunnel, it accepts only the state of the homelab. |
+| The tunnel | The homelab and the trusted node cannot reach each other directly, so a node carries their WireGuard tunnel over the mesh. The node cannot read the packets. |
+| The join | Behind a wildcard front door in passthrough mode, the nodes pass the name of the join through, so no node reads the invite or the request. Behind each other front door, a node ends TLS for the join, and the check code is your only proof of the machine. |
 
 !!! danger "Warning"
-    The trusted node changes one rule of HomeGAP. Before: the certificates of your passthrough names stay at home. With a trusted node: they stay on machines that take no traffic from the internet. A person with root on the trusted node has a valid key for those names. To use it, that person also needs a place in the path of your visitors, for example a node. Give the role only to a machine of a person that you trust, and remove the node in HomeGAP when you stop using the machine. HomeGAP then revokes the certificate.
+    Without a trusted node, the keys for your passthrough names are only at home. With a trusted node, the trusted node has a valid key for those names too. A person with root on the trusted node, who also controls a node, can read the traffic of those names. Use only a machine of a person that you trust. When the machine leaves your control, remove the trusted node in HomeGAP, which revokes the certificate.
 
 A node cannot read the VPN traffic to the homelab. WireGuard encrypts it from the device to the mesh namespace, and the node only forwards the packets.
 

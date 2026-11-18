@@ -80,10 +80,11 @@ The script does these checks:
 - A node has the rule that sends the tunnel on, and the homelab sees the tunnel come from the mesh address of a node.
 - The homelab orders the certificate with the request of the trusted node. The homelab has no key for it, and the user of the machine cannot read the key.
 - The trusted node takes the sign-in from the nodes: the name of the sign-in gives the certificate of the homelab Traefik through each node.
-- With the mesh namespace of the homelab stopped, a passthrough name through each node gives 503 with the certificate of the trusted node, and the sign-in answers from the trusted node. With the trusted node stopped too, the node closes the connection.
+- The script stops the mesh namespace of the homelab. A passthrough name through each node then gives 503 with the certificate of the trusted node, and the trusted node answers the sign-in.
+- The script stops the trusted node too. The node then closes the connection.
 - The status page through a node comes from the trusted node while the homelab is away, and says so.
 - The trusted node reports its checks from outside, and each public name answers through each node.
-- With the mesh link of the carrier down, the tunnel moves to the other node.
+- The script disables the mesh link of the node that carries the tunnel. The tunnel then goes through the other node.
 
 The last line is `OK: the trusted node`. On a machine that joined already, the script skips the join.
 
@@ -96,8 +97,8 @@ e2e/verify-alerts.sh
 ```
 
 - A test message arrives on both channels, and the API shows only the host of the webhook.
-- With the `wiki` container stopped, one message arrives after the hold. After a start of the container, `Resolved` arrives.
-- With a trusted node: with the mesh namespace of the homelab stopped, the trusted node sends one message with the sender `guard`, and `Resolved` after the start.
+- The script stops the `wiki` container, and one message arrives after the hold. The script starts the container, and `Resolved` arrives.
+- With a trusted node, the script stops the mesh namespace of the homelab. The trusted node sends one message with the sender `guard`, and `Resolved` after the start.
 - During a mute, the trusted node sends nothing for an outage.
 
 The last line is `OK: the alerts`.

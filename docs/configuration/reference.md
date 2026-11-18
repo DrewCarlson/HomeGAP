@@ -19,7 +19,7 @@ This page lists every key of the config file, with its type and its default. A k
 | `vpn` | object | See below. | The VPN of the devices that sign in. |
 | `agent` | object | See below. | The HomeGAP agent on each node. |
 | `nodes` | list | `[]` | The nodes. |
-| `trusted_nodes` | list | `[]` | The trusted nodes: machines with no public name that stand in for the homelab. This version takes one. |
+| `trusted_nodes` | list | `[]` | The trusted nodes: machines with no public name that answer in the place of the homelab while it is away. This version takes one. |
 | `dashboard` | object | See below. | The dashboard. |
 | `speedtest` | object | See below. | The speed tests. |
 | `status_page` | object | See below. | The public status page. |
@@ -182,7 +182,7 @@ If a node has a `region` but no `location`, HomeGAP uses a rough center of the r
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `id` | string | None. Necessary. | The id of the trusted node. It must be different from each node id. |
-| `host` | string | None. | The SSH address of the machine. With it, HomeGAP sets the machine up over SSH. Without it, the machine joins with an invite. |
+| `host` | string | None. | The SSH address of the machine. With it, HomeGAP prepares the machine over SSH. Without it, the machine joins with an invite. |
 | `ssh_user` | string | `root` | The user of the SSH login. A user that is not root needs `sudo` with no password. |
 | `ssh_port` | integer | `22` | The port of the SSH server. |
 | `ssh_key_file` | string | None. Necessary with `host`. | The file with the SSH key. |
@@ -274,7 +274,7 @@ The listener of `speedtest.bind` serves the status page. See [Status page](../op
 | `password_env`, `password_file` | string | None. | The password of the mail server. `username` needs one of them. |
 | `from` | string | None. Necessary for `smtp`. | The sender of the mail. |
 | `to` | list | `[]` | The receivers of the mail. `smtp` needs one or more. |
-| `min_severity` | string | `warning` | The channel gets each alert from this level up. |
+| `min_severity` | string | `warning` | The lowest severity that the channel gets: `warning` or `critical`. |
 | `send_resolved` | boolean | `true` | Sends a message when an alert ends. |
 | `only`, `except` | list | `[]` | The kinds of alerts that the channel gets, and the kinds that it does not get. |
 
