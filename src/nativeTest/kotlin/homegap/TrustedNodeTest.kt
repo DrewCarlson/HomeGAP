@@ -4,7 +4,10 @@ import homegap.acme.CertNames
 import homegap.acme.Csr
 import homegap.acme.NodeCertificate
 import homegap.acme.TrustedCertificate
+import homegap.alerts.Alert
+import homegap.alerts.AlertEngine
 import homegap.api.OutsideCheckDto
+import homegap.api.ServiceStatusDto
 import homegap.api.StatusSnapshot
 import homegap.api.TrustedNodeDto
 import homegap.config.AppConfig
@@ -418,6 +421,23 @@ class TrustedNodeTest {
         val all = listOf(check("wiki.d", "na1", ok = false), check("git.d", "na1", ok = false), check("wiki.d", "as1", ok = true))
         assertEquals(listOf("outside:na1"), items(all))
         assertTrue(items(one.map { it.copy(ok = true) }).isEmpty())
+        // The homelab sees the same service fail from inside: the item from outside folds under it.
+        val wiki = Json.decodeFromString<ServiceStatusDto>(
+            """{"key":"wiki","container":"wiki","hostname":"wiki.d","wildcard":false,"protocol":"http","tls":"terminate",""" +
+                """"access":"public","regions":[],"kind":"http","paused":false,""" +
+                """"perNode":[{"nodeId":"na1","health":"DOWN"},{"nodeId":"as1","health":"DOWN"}]}""",
+        )
+        val both = StatusSnapshot(2000, "0.1.0", dryRun = false, project = "p", domain = "d", paused = false)
+            .copy(services = listOf(wiki), trustedNodes = listOf(joined.copy(checks = one)))
+        val folded = attentionItems(both, emptyMap())
+        val inside = folded.single { it.id.startsWith("service:wiki:") }
+        assertEquals(inside.id, folded.single { it.id == "outside:wiki.d:na1" }.parent)
+        // One message goes out, and it covers the other item.
+        val alerts = folded.map { Alert.of(it, null) }
+        val engine = AlertEngine(holdMs = 0)
+        val sent = engine.update(alerts, now = 1).events
+        assertEquals(listOf(inside.id), sent.map { it.alert.key })
+        assertEquals(1, sent.single().covers)
         // A round that is ten minutes old says nothing.
         assertTrue(items(one, at = 1000 + 10 * 60_000).isEmpty())
     }

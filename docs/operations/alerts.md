@@ -11,7 +11,7 @@ HomeGAP has no second monitor for alerts. It sends what the dashboard shows, wit
 | Rule | What it does |
 | --- | --- |
 | Hold | An item sends a message only after it is open for `alerts.hold` (default 2 minutes). An item that ends before that sends nothing. |
-| Cause | An item that a different item causes sends nothing while that item is open. If a node is down, you get one message for the node, and none for its services. The message gives the number of items that it covers. |
+| Cause | An item that a different item causes sends nothing while that item is open. If a node is down, you get one message for the node, and none for its services. If a service fails, you get none for the same failure that a trusted node sees from outside. The message gives the number of items that it covers. |
 | Resolved | When an item ends, HomeGAP sends `Resolved` with the duration. Only an item that sent a message does this. |
 | Group | Items that are ready at the same time go in one message. |
 | Restart | HomeGAP keeps the open alerts in `alerts.json`. After a restart of the orchestrator, an open item does not send a second message. |

@@ -51,8 +51,9 @@ internal fun attentionItems(snapshot: StatusSnapshot, since: Map<String, Long>):
     val certCause = list.addCertificateItems()
     list.addHomelabIsolation()
     snapshot.nodes.forEach { list.addNodeItems(it, certCause) }
-    snapshot.trustedNodes.forEach { list.addTrustedItems(it) }
     snapshot.services.forEach { list.addServiceItems(it) }
+    // After the services: what a trusted node sees from outside folds under the item of its service.
+    snapshot.trustedNodes.forEach { list.addTrustedItems(it) }
     snapshot.labelErrors.forEach { list.addLabelError(it) }
     snapshot.dns.forEach { list.addDnsItem(it) }
     return list.sorted()
@@ -127,7 +128,8 @@ private class AttentionList(private val snapshot: StatusSnapshot, private val si
 
     /**
      * What the trusted node saw from outside: a public name that does not answer through a node.
-     * If no name answers through a node, one item says so. An old round says nothing.
+     * If no name answers through a node, one item says so. An old round says nothing. An item
+     * has the item of its service or of its node as its cause, if the homelab has one.
      */
     private fun addOutsideItems(node: TrustedNodeDto) {
         val fresh = node.checkedAt?.let { snapshot.generatedAt - it < OUTSIDE_FRESH_MS } == true
@@ -145,7 +147,9 @@ private class AttentionList(private val snapshot: StatusSnapshot, private val si
             for (check in failing.take(OUTSIDE_ITEMS)) {
                 val title = "${check.name} does not answer through $edge from outside"
                 val detail = "$seen: ${check.error.orEmpty()}"
-                add(Finding("outside:${check.name}:$edge", Health.DEGRADED, title, detail, "services", parent = cause))
+                // The homelab sees the same failure from inside: one cause, so one message.
+                val parent = insideItem(check.name, edge) ?: cause
+                add(Finding("outside:${check.name}:$edge", Health.DEGRADED, title, detail, "services", parent = parent))
             }
         }
     }
@@ -410,6 +414,17 @@ private class AttentionList(private val snapshot: StatusSnapshot, private val si
     // ------------------------------------------------------------------ services and DNS
 
     /** Adds one item for the edges where the service fails and one for those where it is slow. */
+    /** The id of the item for the service with the public name [name], if it fails or is slow on [edge]. */
+    private fun insideItem(name: String, edge: String): String? {
+        val service = snapshot.services.firstOrNull { it.hostname == name } ?: return null
+        val state = when (service.perNode.firstOrNull { it.nodeId == edge }?.health) {
+            Health.DOWN -> "failing"
+            Health.DEGRADED -> "slow"
+            else -> return null
+        }
+        return "service:${service.key}:$state"
+    }
+
     fun addServiceItems(service: ServiceStatusDto) {
         for (health in listOf(Health.DOWN, Health.DEGRADED)) {
             val edges = service.perNode.filter { it.health == health }
