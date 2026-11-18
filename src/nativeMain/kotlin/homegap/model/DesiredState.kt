@@ -98,6 +98,8 @@ data class NodeDesired(
      * this node passes through, or null with none.
      */
     val standIn: String? = null,
+    /** With this, the node sends the sign-in to a trusted node while the homelab is away. */
+    val signInAway: SignInAway? = null,
 ) {
     val id: String get() = node.id
 
@@ -129,6 +131,12 @@ data class NodeDesired(
             resource.proxyPort?.let { RawPort(it, resource.mode.wire) }
         }
 }
+
+/**
+ * The sign-in of a trusted node, for a node that ends TLS for the name [name] of the sign-in:
+ * [url] is its address on the mesh.
+ */
+data class SignInAway(val name: String, val url: String)
 
 /** Where a node sends a stream over the mesh. With [proxyProtocol], it sends a PROXY protocol header first. */
 data class MeshTarget(val address: String, val proxyProtocol: Boolean)

@@ -37,7 +37,7 @@ A firewall at the provider level must open the same ports.
 
 | `mesh.trust_port`/udp (51822) | The mesh address of the node, with a trusted node | The node sends the tunnel of the trusted node on to the homelab. The rule accepts only the mesh address of the trusted node. |
 
-A trusted node has two ports on its mesh address, and only the nodes reach them. On 443/tcp, its Traefik ends TLS for the names that the nodes pass through. On 8096/tcp, its agent serves the status page. The trusted node publishes no port to the internet.
+A trusted node has three ports on its mesh address, and only the nodes reach them. On 443/tcp, its Traefik ends TLS for the names that the nodes pass through. On 8095/tcp, its agent signs devices in for a node that ends TLS for the sign-in. On 8096/tcp, its agent serves the status page. The trusted node publishes no port to the internet.
 
 `ufw` opens no port on the mesh interface.
 

@@ -125,7 +125,7 @@ A trusted node holds no SSH key, no Bunny key and no key that signs for the home
 
 | Part | Protection |
 | --- | --- |
-| Its network | The stack publishes no port, and the firewall of its namespace refuses each connection from the network of the machine. From the mesh, it accepts only the streams for its Traefik and the requests for the status page, from the nodes. From the tunnel, it accepts only the state of the homelab. |
+| Its network | The stack publishes no port, and the firewall of its namespace refuses each connection from the network of the machine. From the mesh, it accepts only the streams for its Traefik, the sign-in and the requests for the status page, from the nodes. From the tunnel, it accepts only the state of the homelab. |
 | The tunnel | The homelab and the trusted node cannot reach each other directly, so a node carries their WireGuard tunnel over the mesh. The node cannot read the packets. |
 | The join | Behind a wildcard front door in passthrough mode, the nodes pass the name of the join through, so no node reads the invite or the request. Behind each other front door, a node ends TLS for the join, and the check code is your only proof of the machine. |
 

@@ -339,7 +339,7 @@ class TrustedNodeTest {
         assertContains(rules, "-A HG-FWD -j DROP")
         // And the requests for the status page, which the node ends TLS for.
         assertContains(rules, "-A HG-IN -i hg-mesh -s 10.77.0.10 -p tcp --dport 8096 -j ACCEPT")
-        assertEquals(3, rules.lines().count { "--dport" in it })
+        assertEquals(4, rules.lines().count { "--dport" in it })
     }
 
     @Test

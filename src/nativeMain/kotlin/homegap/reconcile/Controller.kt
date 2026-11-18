@@ -49,6 +49,7 @@ import homegap.model.DesiredState
 import homegap.model.LabelIssue
 import homegap.model.HomelabServices
 import homegap.model.Planner
+import homegap.model.SignInAway
 import homegap.model.isHttpLike
 import homegap.platform.Crypto
 import homegap.platform.Files
@@ -231,7 +232,7 @@ class Controller(
             listen = "$meshAddress:${Mesh.AGENT_PORT}",
             homelab = Mesh.homelabAddress(cfg.mesh),
             control = nodeControl(cfg, id, meshAddress),
-            standIn = trusted.standIn(cfg).takeIf { signInMode.authority == StandIn.TRUSTED },
+            standIn = trusted.address(cfg).takeIf { signInMode.authority == StandIn.TRUSTED },
         )
     }
 
@@ -909,12 +910,18 @@ class Controller(
                 }
             }
             val standIn = trusted.standIn(cfg)
+            // A node that ends TLS for the sign-in sends it to the trusted node during an outage.
+            val awayAtTrusted = signInMode.authority == StandIn.TRUSTED && !signInMode.passthrough
+            @Suppress("HttpUrlsUsage") // The mesh encrypts the call.
+            val signInAway = trusted.address(cfg)?.takeIf { awayAtTrusted }?.let { address ->
+                cfg.signInHost?.let { SignInAway(it, "http://$address:${Trust.SIGN_IN_PORT}") }
+            }
             coroutineScope {
                 cfg.nodes.map { node ->
                     val nodeStarted = nowMillis()
                     async {
                         val nodePlan = effective.nodes.getValue(node.id)
-                            .copy(exit = nodeExit(cfg, node.id), standIn = standIn)
+                            .copy(exit = nodeExit(cfg, node.id), standIn = standIn, signInAway = signInAway)
                         // A node being provisioned in the background keeps its last observation.
                         fun carryOver() {
                             nodeObs[node.id]?.let { synchronizedPut(obs, node.id, it) }

@@ -14,6 +14,7 @@ import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -82,6 +83,8 @@ class ControlSocket(
         val resumed = if (gateway.home) resume(device, node) else null
         val idle = if (gateway.home) null else launch {
             delay(IDLE)
+            // A gateway that knows that the homelab is away keeps the app here until it is back.
+            gateway.away?.first { !it }
             close(CloseReason(CloseReason.Codes.NORMAL, "no tunnel"))
         }
         if (resumed != null) {

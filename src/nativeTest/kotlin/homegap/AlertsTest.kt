@@ -151,6 +151,7 @@ class AlertsTest {
         val delivery = AlertDelivery(sender) { time }
         val channels = listOf(AlertChannel("hook", AlertChannel.WEBHOOK))
         delivery.deliver(channels, listOf(AlertEvent(AlertEvent.FIRING, alert("node:na1:down"))))
+        assertEquals(1, delivery.tries)
         assertEquals(minute, delivery.nextRetry())
         assertFalse(delivery.history.first().ok)
         time = minute

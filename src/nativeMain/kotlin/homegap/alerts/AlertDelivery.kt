@@ -101,6 +101,10 @@ class AlertDelivery(private val sender: AlertSender, private val now: () -> Long
 
     var queue: List<Queued> = emptyList()
     var history: List<Sent> = emptyList()
+
+    /** The number of tries since the start. The history holds only the last ones. */
+    var tries = 0L
+        private set
     private val failures = mutableMapOf<String, Int>()
 
     /** The names of the channels that failed three times in a row. */
@@ -127,7 +131,7 @@ class AlertDelivery(private val sender: AlertSender, private val now: () -> Long
         for (waiting in due) {
             val error = attempt(byName.getValue(waiting.channel), waiting.events) ?: continue
             if (now() - waiting.firstAt >= GIVE_UP_MS) {
-                record(waiting.channel, waiting.events, "gave up after one day: $error")
+                record(waiting.channel, waiting.events, "$GAVE_UP: $error")
                 continue
             }
             val wait = RETRY_MS.getOrElse(waiting.attempts) { RETRY_MS.last() }
@@ -164,6 +168,7 @@ class AlertDelivery(private val sender: AlertSender, private val now: () -> Long
     private fun record(channel: String, events: List<AlertEvent>, error: String?) {
         val entry = Sent(channel, now(), ok = error == null, titles = events.map(AlertMessages::title), error = error?.take(ERROR_LENGTH))
         history = (listOf(entry) + history).take(HISTORY_SIZE)
+        tries++
     }
 
     companion object {
@@ -171,6 +176,9 @@ class AlertDelivery(private val sender: AlertSender, private val now: () -> Long
         private const val HISTORY_SIZE = 100
         private const val ERROR_LENGTH = 300
         const val FAILING_AFTER = 3
+
+        /** The start of the error of a message that HomeGAP does not try again. */
+        const val GAVE_UP = "gave up after one day"
 
         /** The wait before each new try. The last one repeats. */
         val RETRY_MS = listOf(1 * MINUTE_MS, 5 * MINUTE_MS, 15 * MINUTE_MS, 60 * MINUTE_MS)

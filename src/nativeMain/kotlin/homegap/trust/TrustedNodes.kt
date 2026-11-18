@@ -237,6 +237,12 @@ class TrustedNodes(
         return stored[ready]?.let { Trust.meshAddress(cfg.mesh, it.slot) }
     }
 
+    /** The mesh address of the first trusted node that joined, or null with none. */
+    fun address(cfg: AppConfig): String? {
+        val stored = state.snapshot().trusted
+        return joined(cfg).firstNotNullOfOrNull { id -> stored[id]?.let { Trust.meshAddress(cfg.mesh, it.slot) } }
+    }
+
     /** Keeps what each node that joined said about its certificate at its last answer. */
     private suspend fun rememberAnswers(cfg: AppConfig) {
         val reached = reached(cfg)

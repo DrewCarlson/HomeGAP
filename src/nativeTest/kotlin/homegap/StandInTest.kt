@@ -5,6 +5,9 @@ import homegap.config.AppConfig
 import homegap.config.ConfigLoader
 import homegap.model.HomelabServices
 import homegap.model.Planner
+import homegap.model.SignInAway
+import homegap.provision.NodeTemplates
+import homegap.provision.Trust
 import homegap.provision.HomelabTraefik
 import homegap.provision.Mesh
 import homegap.trust.StandIn
@@ -51,16 +54,19 @@ class StandInTest {
     fun theNodesPassTheSignInThroughOnlyIfTheHomelabCanEndItsTls() {
         val cfg = config("trusted")
         val unread = StandIn.Facts(joined = true, ready = true, provider = false)
+        // A node still ends TLS, and only the part for an outage goes to the trusted node.
         val blocked = StandIn.resolve(cfg, plan(cfg), unread)
-        assertEquals(StandIn.EDGES, blocked.authority)
+        assertEquals(StandIn.TRUSTED, blocked.authority)
         assertFalse(blocked.passthrough)
         assertContains(blocked.note.orEmpty(), "does not read its routes")
+        val nobody = StandIn.Facts(joined = false, ready = false, provider = false)
+        assertEquals(StandIn.EDGES, StandIn.resolve(cfg, plan(cfg), nobody).authority)
 
         // A front door that the nodes terminate gives no way to pass a name through.
         val door = container("traefik", "homegap.expose" to "test.example.net", "homegap.wildcard" to "true", "homegap.port" to "80")
         val terminated = Planner.plan(cfg, listOf(door) + HomelabServices.containers(cfg, null))
         val mode = StandIn.resolve(cfg, terminated, ready)
-        assertEquals(StandIn.EDGES, mode.authority)
+        assertEquals(StandIn.Mode(StandIn.TRUSTED, passthrough = false, note = mode.note), mode)
         assertContains(mode.note.orEmpty(), "no wildcard front door in passthrough mode")
         // The automatic mode says nothing: it keeps what worked before.
         val auto = config()
@@ -112,6 +118,20 @@ class StandInTest {
         val cfg = config()
         val names = HomelabTraefik.nodeOnlyNames(Planner.plan(cfg, listOf(TRAEFIK)), clientHost = null, homelabRouters = null)
         assertFalse("vpn.test.example.net" in names)
+    }
+
+    @Test
+    fun aNodeThatEndsTlsForTheSignInSendsItToTheTrustedNodeDuringAnOutage() {
+        val cfg = config()
+        val desired = plan(cfg).nodes.getValue("na1")
+        assertFalse("failover" in NodeTemplates.dynamicRoutes(desired))
+        val away = desired.copy(signInAway = SignInAway("vpn.test.example.net", "http://10.77.0.2:8095"))
+        val services = yamlToJson(NodeTemplates.dynamicRoutes(away)).jsonObject["http"]!!.jsonObject["services"]!!.jsonObject
+        assertContains(services.toString(), "failover")
+        assertContains(services["homegap-node-control"].toString(), "http://10.77.0.2:8095")
+        // The trusted node takes the sign-in from the mesh address of each node.
+        val network = Trust.Network("guard", "10.77.0.0/24", 51821, "10.77.0.2", listOf(Mesh.Peer("na1", "k", "10.77.0.10", "203.0.113.10")), "10.78.0.0/24", 51822, "10.78.0.2", "10.78.0.1", "k")
+        assertContains(Trust.firewall(network), "-A HG-IN -i hg-mesh -s 10.77.0.10 -p tcp --dport 8095 -j ACCEPT")
     }
 
     @Test

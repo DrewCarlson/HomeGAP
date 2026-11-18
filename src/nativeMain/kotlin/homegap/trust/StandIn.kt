@@ -11,7 +11,9 @@ import homegap.model.DesiredState
  * - With [EDGES], each node ends TLS for the name and signs devices in for its own exit during
  *   an outage. A node then sees the session tokens and the WireGuard key of a device.
  * - With [TRUSTED], the nodes pass the name through. The Traefik of the homelab ends TLS, and
- *   the trusted node does during an outage. No node reads the sign-in.
+ *   the trusted node does during an outage. No node reads the sign-in. Where the nodes cannot
+ *   pass the name through, a node still ends TLS, and it sends the requests of an outage to the
+ *   trusted node.
  * - With [NONE], nobody signs a device in during an outage. A connected device keeps what it has.
  */
 object StandIn {
@@ -49,7 +51,9 @@ object StandIn {
         val obstacle = obstacle(cfg, plan, facts)
         return when (wanted) {
             TRUSTED -> when {
-                obstacle != null -> Mode(EDGES, passthrough = false, note = "sign_in.stand_in is trusted, but $obstacle")
+                // The node ends TLS as before, and only the part for an outage goes to the trusted node.
+                obstacle != null && facts.joined -> Mode(TRUSTED, passthrough = false, note = "a node still ends TLS for the sign-in: $obstacle")
+                obstacle != null -> Mode(EDGES, passthrough = false, note = "sign_in.stand_in is trusted, but no trusted node joined")
                 !facts.ready -> Mode(NONE, passthrough = true, note = "no trusted node serves a certificate yet")
                 else -> Mode(TRUSTED, passthrough = true)
             }

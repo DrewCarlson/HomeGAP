@@ -138,6 +138,7 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
                 problem = failure
                 if (failure == null) applied = wanted
             }
+            signIn?.homelabAway?.value = nowMillis() - maxOf(heardAt, startedAt) >= HEARD_WITHIN.inWholeMilliseconds
             runCatchingCancellable { signIn?.refresh() }
             this@TrustedAgent.links = linksOf(current, links)
             runCatchingCancellable { alerts.tick(TrustedAlerts.Seen(current.node, heardAt, this@TrustedAgent.links)) }
@@ -360,6 +361,7 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
             logger.info { "the homelab answers through ${status?.via ?: "a node"}" }
         }
         heardAt = nowMillis()
+        signIn?.homelabAway?.value = false
         runCatching { requestUpdate(state.images) }
         apply(state)
         if (Files.readTextOrNull(stateFile) == text) return

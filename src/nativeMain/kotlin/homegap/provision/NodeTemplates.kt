@@ -456,11 +456,14 @@ object NodeTemplates {
                         putJsonObject(shared.key) { selfLoadBalancer(shared.key) }
                     }
                     for (resource in overMesh) {
-                        val control = desired.exit?.control?.takeIf { it.name == resource.fullDomain }
-                        if (control == null) {
+                        // The sign-in has a second place for an outage: the agent of this node, or a trusted node.
+                        @Suppress("HttpUrlsUsage") // The agent is on the node itself.
+                        val away = desired.exit?.control?.takeIf { it.name == resource.fullDomain }?.let { "http://${it.listen}" }
+                            ?: desired.signInAway?.takeIf { it.name == resource.fullDomain }?.url
+                        if (away == null) {
                             putJsonObject(meshService(resource.niceId)) { meshLoadBalancer(desired, resource) }
                         } else {
-                            signInServices(desired, resource, control)
+                            signInServices(desired, resource, away)
                         }
                     }
                     putJsonObject(UNAVAILABLE) { loadBalancer("http://127.0.0.1:9") }
@@ -591,15 +594,10 @@ object NodeTemplates {
 
     /**
      * The services for the name of the sign-in. The node sends the apps to the homelab over the
-     * mesh. While the homelab does not answer, it sends them to its own agent, which then signs
-     * devices in for the exit of the node.
+     * mesh. While the homelab does not answer, it sends them to [away]: its own agent, which then
+     * signs devices in for the exit of the node, or the sign-in of a trusted node.
      */
-    @Suppress("HttpUrlsUsage") // The agent is on the node itself.
-    private fun JsonObjectBuilder.signInServices(
-        desired: NodeDesired,
-        resource: PublicResource,
-        control: Mesh.NodeControl,
-    ) {
+    private fun JsonObjectBuilder.signInServices(desired: NodeDesired, resource: PublicResource, away: String) {
         val home = meshService(resource.niceId) + "-home"
         putJsonObject(meshService(resource.niceId)) {
             putJsonObject("failover") {
@@ -610,7 +608,7 @@ object NodeTemplates {
         }
         // Traefik wants a health check on each of the two services of a failover.
         putJsonObject(home) { checkedLoadBalancer(desired.meshUrl(resource).orEmpty()) }
-        putJsonObject(NODE_CONTROL) { checkedLoadBalancer("http://${control.listen}") }
+        putJsonObject(NODE_CONTROL) { checkedLoadBalancer(away) }
     }
 
     private fun JsonObjectBuilder.checkedLoadBalancer(url: String) {

@@ -3,6 +3,7 @@ package homegap.web.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import homegap.api.Health
 import homegap.presentation.nodes.FleetRowModel
 import homegap.presentation.nodes.MeshMatrixModel
 import homegap.presentation.nodes.NodesScreenModel
@@ -57,6 +58,12 @@ private fun Trusted(panel: TrustedPanelModel) {
                 }
             }
         }
+        panel.signIn?.let { text ->
+            Div({ classes("form-body") }) {
+                P({ classes("muted", "small") }) { Text(text) }
+                panel.signInNote?.let { note -> P({ classes("small", Health.DEGRADED.toneClass) }) { Text(note) } }
+            }
+        }
         panel.invite?.let { TrustedInvite(it, panel.onDismissInvite) }
         panel.newId?.let { typed ->
             Div({ classes("form-body") }) {
@@ -87,6 +94,7 @@ private fun TrustedRow(row: TrustedRowModel) {
             Div({ classes(row.health.toneClass) }) { Text(row.status) }
             if (row.detail.isNotEmpty()) Div({ classes("small", "muted") }) { Text(row.detail) }
             row.checkCode?.let { code -> Div({ classes("small", "mono") }) { Text("Check code: $code") } }
+            row.failing.forEach { line -> Div({ classes("small", Health.DOWN.toneClass) }) { Text(line) } }
         }
         Td({ classes("fleet-wide", row.certificateHealth.toneClass) }) { Text(row.certificate) }
         Td {

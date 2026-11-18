@@ -184,7 +184,7 @@ During the mute, HomeGAP sends nothing. After the mute, HomeGAP sends each alert
 
 ## When a channel fails
 
-HomeGAP sends a failed message again after 1, 5, 15 and 60 minutes, and then every hour. After one day, it deletes the message. The first failure of a message is in the activity log, in the `alerts` domain. `GET /api/alerts` has each attempt.
+HomeGAP sends a failed message again after 1, 5, 15 and 60 minutes, and then every hour. After one day, it deletes the message. Each attempt is in the activity log, in the `alerts` domain, with its result.
 
 After three failures in a row, the channel is an alert itself. That alert goes to the other channels, so use two channels of different types.
 

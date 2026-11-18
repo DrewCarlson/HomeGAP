@@ -33,6 +33,10 @@ data class TrustedPanelModel(
     val add: ActionModel,
     val invite: TrustedInviteModel?,
     val onDismissInvite: () -> Unit,
+    /** Who signs devices in while the homelab is away, in one sentence. Null with no sign-in. */
+    val signIn: String? = null,
+    /** Why the setting of the sign-in cannot have its full effect. */
+    val signInNote: String? = null,
 )
 
 @Immutable
@@ -45,6 +49,8 @@ data class TrustedRowModel(
     val checkCode: String? = null,
     val certificate: String = "",
     val certificateHealth: Health = Health.UNKNOWN,
+    /** The public names that do not answer from outside: "wiki.example.net through na1: timed out". */
+    val failing: List<String> = emptyList(),
     val actions: List<ActionModel> = emptyList(),
 )
 
@@ -81,6 +87,16 @@ class TrustedNodeActions(
             ),
             invite = shown,
             onDismissInvite = { invite.value = null },
+            signIn = status.signInMode?.let { mode ->
+                val who = when (mode.standIn) {
+                    "trusted" -> "The trusted node signs devices in while the homelab is away."
+                    "edges" -> "Each node signs devices in while the homelab is away."
+                    else -> "Nobody signs devices in while the homelab is away."
+                }
+                val where = if (mode.passthrough) "The nodes pass the name of the sign-in through." else "Each node ends TLS for the sign-in."
+                "$who $where"
+            },
+            signInNote = status.signInMode?.note,
         )
     }
 
@@ -93,6 +109,7 @@ class TrustedNodeActions(
             health = healthOf(node),
             detail = detailOf(node, now),
             checkCode = request?.checkCode,
+            failing = node.checks.filter { !it.ok }.map { "${it.name} through ${it.node}: ${it.error ?: "no answer"}" },
             certificate = when (certificate?.state) {
                 // A certificate is a matter of a node that joined.
                 null -> if (node.state == JOINED) "no passthrough name" else ""

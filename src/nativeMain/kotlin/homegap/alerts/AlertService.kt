@@ -115,20 +115,25 @@ class AlertService(
             val result = engine.update(current, now(), muted)
             open = engine.open
             nextDue = result.nextDue ?: mute.value
-            if (result.events.isNotEmpty()) send(channels, result.events)
+            if (result.events.isNotEmpty()) logged { delivery.deliver(channels, result.events) }
         }
-        delivery.retry(channels)
+        logged { delivery.retry(channels) }
         save()
         listOfNotNull(nextDue, delivery.nextRetry()).minOrNull()
     }
 
-    private suspend fun send(channels: List<AlertChannel>, events: List<AlertEvent>) {
-        val before = delivery.history.size
-        delivery.deliver(channels, events)
-        val titles = events.joinToString("; ") { AlertMessages.title(it) }
-        log.change(DOMAIN, "sent: $titles")
-        delivery.history.take((delivery.history.size - before).coerceAtLeast(0)).filter { !it.ok }.forEach {
-            log.warn(DOMAIN, "the channel did not take the message: ${it.error}. HomeGAP tries again.", it.channel)
+    /** Runs [send], and writes each try that it made to the activity log: what went out, and what did not. */
+    private suspend fun logged(send: suspend () -> Unit) {
+        val before = delivery.tries
+        send()
+        val made = (delivery.tries - before).toInt().coerceAtMost(delivery.history.size)
+        for ((channel, _, ok, sent, error) in delivery.history.take(made).reversed()) {
+            val titles = sent.joinToString("; ")
+            when {
+                ok -> log.change(DOMAIN, "sent: $titles", channel)
+                error.orEmpty().startsWith(AlertDelivery.GAVE_UP) -> log.error(DOMAIN, "dropped: $titles ($error)", channel)
+                else -> log.warn(DOMAIN, "not sent: $titles ($error). HomeGAP tries again.", channel)
+            }
         }
     }
 

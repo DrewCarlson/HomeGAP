@@ -28,6 +28,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,6 +70,9 @@ internal class TrustedSignIn(
     private var started = false
     private var knownText: String? = null
     private var known: List<Device> = emptyList()
+
+    /** True while the homelab sends this node nothing. The agent sets it. */
+    val homelabAway = MutableStateFlow(false)
 
     /** True if this node has what it needs to sign a device in. */
     val ready: Boolean get() = spec != null && started
@@ -112,7 +117,8 @@ internal class TrustedSignIn(
             ),
         )
         scope.launch {
-            val failure = runCatchingCancellable { server.run(LOOPBACK, PORT) }
+            // The Traefik of the stack comes from the loopback address, and a node that ends TLS itself from the mesh.
+            val failure = runCatchingCancellable { server.run(ALL_ADDRESSES, PORT) }
             logger.error { "the sign-in of the trusted node stopped: ${failure.exceptionOrNull()?.message}" }
             started = false
         }
@@ -163,6 +169,8 @@ internal class TrustedSignIn(
 
     /** The tunnels that the trusted node gives: the exit of each node, for a device with a role of the exits. */
     private inner class Gateway(private val directory: () -> Directory?) : TunnelGateway {
+        override val away: StateFlow<Boolean> get() = homelabAway
+
         override fun exitNodes(): List<ExitNode> {
             val exits = spec?.exits.orEmpty().map { ExitNode(siteOf(it), it.node, it.host) }
             // The app needs one entry. With no exit, it measures the name of the sign-in.
@@ -202,8 +210,8 @@ internal class TrustedSignIn(
 
     companion object {
         /** The port of the loopback address where the Traefik of the stack reaches the sign-in. */
-        const val PORT = 8095
-        private const val LOOPBACK = "127.0.0.1"
+        const val PORT = Trust.SIGN_IN_PORT
+        private const val ALL_ADDRESSES = "0.0.0.0"
         private const val PUSH_TIMEOUT_MS = 3000L
         private val OWNER_ONLY = "600".toInt(8)
         private val JSON = Signed.JSON

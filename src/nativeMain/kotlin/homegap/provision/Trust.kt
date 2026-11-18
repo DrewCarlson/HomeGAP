@@ -30,6 +30,9 @@ object Trust {
     /** The TCP port of the mesh address of a trusted node where its agent serves the status page to the nodes. */
     const val STATUS_PORT = 8096
 
+    /** The TCP port of a trusted node where its agent signs devices in while the homelab is away. */
+    const val SIGN_IN_PORT = 8095
+
     /** The tunnel is inside the mesh, so its packets are smaller. */
     const val MTU = 1340
 
@@ -280,9 +283,9 @@ object Trust {
         appendLine("-A HG-IN -i $INTERFACE -p icmp -j ACCEPT")
         appendLine("-A HG-IN -i $INTERFACE -s ${network.homelabTrust} -p tcp --dport $AGENT_PORT -j ACCEPT")
         // A node sends the names that it passes through here while it does not reach the homelab,
-        // and the requests for the status page, which the node ends TLS for.
+        // and the requests that it ends TLS for itself: the status page and the sign-in.
         for (edge in network.edges.sortedBy { it.address }) {
-            for (port in listOf(MaintenancePage.STAND_IN_PORT, STATUS_PORT)) {
+            for (port in listOf(MaintenancePage.STAND_IN_PORT, STATUS_PORT, SIGN_IN_PORT)) {
                 appendLine("-A HG-IN -i ${Mesh.INTERFACE} -s ${edge.address} -p tcp --dport $port -j ACCEPT")
             }
         }

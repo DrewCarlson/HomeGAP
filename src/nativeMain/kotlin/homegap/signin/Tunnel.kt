@@ -1,6 +1,7 @@
 package homegap.signin
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -120,6 +121,13 @@ interface TunnelGateway {
      * sign-in through.
      */
     fun cameThrough(publicKey: String): String? = null
+
+    /**
+     * True while the homelab is away, for a gateway that knows it. A server that stands in then
+     * keeps a connection that starts no tunnel, and ends it when the homelab answers again. With
+     * null, the server ends such a connection after a short time, and the app tries again.
+     */
+    val away: StateFlow<Boolean>? get() = null
 
     /** The peers of the node exits that hold [publicKey] of [device] now. */
     fun exitSites(device: Device, publicKey: String): List<Site> = emptyList()

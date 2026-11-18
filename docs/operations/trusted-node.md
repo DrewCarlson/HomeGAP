@@ -201,7 +201,9 @@ The trusted node takes the sign-in only when these three conditions are true:
 - A wildcard front door in passthrough mode covers the name of the sign-in.
 - Your Traefik reads its routes from the orchestrator. See [Install on the homelab](../getting-started/install.md#the-http-provider).
 
-With `auto`, HomeGAP changes nothing until all three are true. With `trusted`, the activity log names the condition that is not true.
+With `auto`, HomeGAP changes nothing until all three are true.
+
+With `trusted`, a trusted node that joined signs devices in during an outage also when the second or the third condition is not true. A node then still ends TLS for the sign-in, and it sends the requests to the trusted node while the homelab is away. The activity log and the **Nodes** page name the condition that is not true.
 
 When the trusted node takes the sign-in, these things change:
 
@@ -212,7 +214,9 @@ When the trusted node takes the sign-in, these things change:
 | An outage of the homelab and the trusted node | Nobody signs a device in. The sign-in does not go back to the nodes, because the nodes then read the tokens again. |
 | The node of a device | A node that passes the name through cannot give the sign-in its id. The homelab reads the node from the tunnel of the device. The device gets the public names of that node a moment after it connects. |
 
-The activity log has an entry in the `sign-in` domain after each change. `GET /api/status` has the mode in `signInMode`.
+The **Nodes** page shows who signs devices in during an outage. The activity log has an entry in the `sign-in` domain after each change, and `GET /api/status` has the mode in `signInMode`.
+
+During an outage, the trusted node keeps the connection of an app that has a tunnel to the homelab. When the homelab answers again, it ends that connection, and the app connects to the homelab.
 
 ## The status page during an outage
 
@@ -232,7 +236,7 @@ The homelab is behind its own nodes, so it cannot open a public name as a visito
 
 - A check fails if the connection fails, if TLS fails, or if the status is 500 or more. A name that asks for a sign-in passes.
 - A name that fails is an item under **Needs attention**, and thus an alert. If each name fails through a node, there is one item for that node.
-- The **Nodes** page shows the number of names that answer.
+- The **Nodes** page shows the number of names that answer, and each name that fails with its error.
 - Private names, wildcard names and paused services have no check.
 
 ## Limits
