@@ -212,6 +212,11 @@ data class SignInConfig(
      * door that the nodes pass through, and the name of the sign-in in each other case.
      */
     @SerialName("join_host") val joinHost: String? = null,
+    /**
+     * Who signs devices in while the homelab is away: `auto`, `trusted`, `edges` or `none`. With
+     * `auto`, a trusted node does if there is one that can, and the nodes do in each other case.
+     */
+    @SerialName("stand_in") val standIn: String = "auto",
 )
 
 /**

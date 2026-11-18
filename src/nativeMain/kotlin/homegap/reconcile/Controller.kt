@@ -20,6 +20,7 @@ import homegap.config.GeoLocation
 import homegap.config.NodeConfig
 import homegap.config.TrustedNodeConfig
 import homegap.config.meshDir
+import homegap.config.vpnDir
 import homegap.config.parseDuration
 import homegap.config.sharedDirProblems
 import homegap.di.ExternalHttp
@@ -40,6 +41,7 @@ import homegap.discovery.traefikApiUrls
 import homegap.identity.IdentityStore
 import homegap.provision.Mesh
 import homegap.identity.NodeNames
+import homegap.identity.Signed
 import homegap.identity.VpnAccess
 import homegap.model.DesiredState
 import homegap.model.LabelIssue
@@ -47,6 +49,7 @@ import homegap.model.HomelabServices
 import homegap.model.Planner
 import homegap.model.isHttpLike
 import homegap.platform.Crypto
+import homegap.platform.Files
 import homegap.platform.nowMillis
 import homegap.platform.queryNameserver
 import homegap.platform.runCatchingCancellable
@@ -59,6 +62,7 @@ import homegap.speedtest.newResultId
 import homegap.state.ControllerState
 import homegap.state.NodeState
 import homegap.state.StateStore
+import homegap.trust.StandIn
 import homegap.trust.TrustedNodes
 import homegap.trust.TrustedSetup
 import homegap.trust.TrustedStack
@@ -225,11 +229,14 @@ class Controller(
             listen = "$meshAddress:${Mesh.AGENT_PORT}",
             homelab = Mesh.homelabAddress(cfg.mesh),
             control = nodeControl(cfg, id, meshAddress),
+            standIn = trusted.standIn(cfg).takeIf { signInMode.authority == StandIn.TRUSTED },
         )
     }
 
     /** The control side of the node [id], or null if the sign-in has no public name. */
     private fun nodeControl(cfg: AppConfig, id: String, meshAddress: String): Mesh.NodeControl? {
+        // A node signs devices in only if the config gives it that part.
+        if (signInMode.authority != StandIn.EDGES) return null
         val name = cfg.signIn.url?.removePrefix("https://")?.substringBefore('/') ?: return null
         val node = cfg.node(id) ?: return null
         return Mesh.NodeControl(
@@ -255,7 +262,34 @@ class Controller(
             val slot = known.slot ?: return@mapNotNull null
             Mesh.Peer(node.id, key, Mesh.nodeAddress(cfg.mesh, slot), node.meshEndpoint())
         }
-        return TrustedNodes.Context(cfg, edges, homelabMesh.status()?.trustKey, trustTls)
+        return TrustedNodes.Context(cfg, edges, homelabMesh.status()?.trustKey, trustTls, standInSpec(cfg))
+    }
+
+    /**
+     * What the trusted node needs to sign devices in while the homelab is away: the directory
+     * and the devices of the sign-in, and the exit of each node that the homelab reaches. Null
+     * if the trusted node does not stand in.
+     */
+    private fun standInSpec(cfg: AppConfig): Trust.SignIn? {
+        if (signInMode.authority != StandIn.TRUSTED) return null
+        val name = cfg.signInHost ?: return null
+        val vpn = Files.readTextOrNull("${cfg.vpnDir}/${Mesh.VPN_STATUS_FILE}")
+            ?.let { runCatching { Signed.JSON.decodeFromString<Mesh.VpnStatus>(it) }.getOrNull() }
+        val slots = knownNodeSlots()
+        val exits = vpn?.exits.orEmpty().mapNotNull { exit ->
+            val listen = slots[exit.node]?.let { "${Mesh.nodeAddress(cfg.mesh, it)}:${Mesh.AGENT_PORT}" }
+            listen?.let { Trust.Exit(exit.node, exit.host, exit.port, exit.address, exit.publicKey, it) }
+        }
+        return Trust.SignIn(
+            node = "",
+            name = name,
+            clientSubnet = cfg.vpn.clientSubnet,
+            utilitySubnet = cfg.vpn.utilitySubnet,
+            authorityKey = identity.publicKey,
+            directory = Files.readTextOrNull("${cfg.vpnDir}/${Mesh.VPN_DIRECTORY_FILE}").orEmpty(),
+            devices = Files.readTextOrNull("${cfg.vpnDir}/${Mesh.VPN_DEVICES_FILE}").orEmpty(),
+            exits = exits.sortedBy { it.node },
+        )
     }
 
     private val trustedCert by lazy { TrustedCertificate("${config.dataDir}/acme", nodeCert) }
@@ -306,7 +340,7 @@ class Controller(
             },
             names = names,
             notAfter = record?.notAfter?.takeIf { issued },
-            installed = issued && trusted.certificateEnds(cfg, id) == record?.notAfter,
+            installed = issued && trusted.certificateEnds(id) == record?.notAfter,
             error = record?.error?.takeIf { failed && !issued },
         )
     }
@@ -361,6 +395,76 @@ class Controller(
     suspend fun takeJoinRequests() = onLoop {
         trusted.takeRequests(trustContext(config))
         trigger("trusted")
+    }
+
+    /** Who signs devices in while the homelab is away, and who ends TLS for the name of the sign-in. */
+    @Volatile var signInMode: StandIn.Mode =
+        state.snapshot().let { StandIn.Mode(it.signInStandIn ?: StandIn.EDGES, it.signInAtHome) }
+        private set
+
+    /** The time of the last read of the routes by the Traefik of the homelab (epoch ms). */
+    @Volatile private var providerReadAt = 0L
+
+    /** The time that the mode first asked the nodes to pass the name of the sign-in through. */
+    private var signInAtHomeSince: Long? = null
+
+    /**
+     * True while the sign-in goes back to the nodes and their certificate does not have its name
+     * yet. The nodes pass the name through until they can end TLS for it.
+     */
+    private var signInCertPending = false
+
+    /** True while the Traefik of the homelab must have the route of the sign-in. */
+    @Volatile var signInRouteAtHome: Boolean = state.snapshot().signInAtHome
+        private set
+    private val startedAt = nowMillis()
+
+    /** The Traefik of the homelab read its routes from the orchestrator. */
+    fun providerRead() {
+        providerReadAt = nowMillis()
+    }
+
+    /**
+     * Decides the mode of the sign-in for [plan], and returns true if the nodes pass its name
+     * through in this pass.
+     *
+     * The Traefik of the homelab gets the route of the sign-in first, and the nodes change in a
+     * later pass. Without that order, the name has no route at home for a moment.
+     */
+    private suspend fun signInAtHome(cfg: AppConfig, plan: DesiredState): Boolean {
+        val now = nowMillis()
+        val was = state.snapshot().signInAtHome
+        // After a start, the Traefik of the homelab has not read its routes yet: the last mode holds.
+        val read = now - providerReadAt < PROVIDER_WINDOW_MS || (was && now - startedAt < PROVIDER_WINDOW_MS)
+        val facts = StandIn.Facts(trusted.joined(cfg).isNotEmpty(), trusted.standIn(cfg) != null, read)
+        val mode = StandIn.resolve(cfg, plan, facts)
+        if (mode != signInMode) {
+            val who = when (mode.authority) {
+                StandIn.TRUSTED -> "the trusted node signs devices in while the homelab is away"
+                StandIn.EDGES -> "each node signs devices in while the homelab is away"
+                else -> "nobody signs devices in while the homelab is away"
+            }
+            val where = if (mode.passthrough) "the nodes pass the name of the sign-in through" else "each node ends TLS for the sign-in"
+            log.change("sign-in", "$who; $where")
+            mode.note?.let { log.warn("sign-in", it) }
+        }
+        signInMode = mode
+        if (mode.authority != state.snapshot().signInStandIn && !dryRun) {
+            state.update { it.copy(signInStandIn = mode.authority) }
+        }
+        if (!mode.passthrough) signInAtHomeSince = null
+        val since = signInAtHomeSince ?: now.also { if (mode.passthrough) signInAtHomeSince = it }
+        // On the way back to the nodes, their certificate gets the name first.
+        val named = cfg.signInHost?.let { host -> nodeCert.current()?.names?.contains(host) } == true
+        val pending = !mode.passthrough && was && !named
+        if (pending && !signInCertPending) {
+            log.info("sign-in", "the nodes pass the name of the sign-in through until their certificate has it")
+        }
+        signInCertPending = pending
+        val atHome = pending || (mode.passthrough && (was || now - since >= ROUTE_LEAD_MS))
+        signInRouteAtHome = mode.passthrough || atHome
+        if (atHome != was && !dryRun) state.update { it.copy(signInAtHome = atHome) }
+        return atHome
     }
 
     private val trustedSetup by lazy { TrustedSetup(trusted, state, ssh, log) }
@@ -683,7 +787,16 @@ class Controller(
             }
             hostAddressMissing = cfg.homelab.ssh.enabled && hostServices.isEmpty()
             val planned = known.orEmpty() + hostServices
-            val plan = Planner.plan(cfg, planned, pauses.services, traefikRouters = routers.orEmpty())
+            val withSignIn = Planner.plan(cfg, planned, pauses.services, traefikRouters = routers.orEmpty())
+            // With the sign-in at home, it is no service of its own: the front door takes its name.
+            val plan = when {
+                signInAtHome(cfg, withSignIn) -> {
+                    val atHome = known.orEmpty() + HomelabServices.containers(cfg, signInAtHome = true)
+                    Planner.plan(cfg, atHome, pauses.services, traefikRouters = routers.orEmpty())
+                        .copy(pendingCertNames = listOfNotNull(cfg.signInHost).filter { signInCertPending })
+                }
+                else -> withSignIn
+            }
             if (containers != null && routers != null) {
                 desired = plan
                 val (privateTargets, unreachable) = MeshForwards.privateTargets(plan, containers)
@@ -1285,6 +1398,7 @@ class Controller(
             homelabContainers = homelabContainers,
             certificates = certificates,
             trustedNodes = trusted.status(cfg).map { it.copy(certificate = trustedCertificateStatus(cfg, it.id)) },
+            signInMode = cfg.signInHost?.let { signInMode.run { SignInModeDto(authority, passthrough, note) } },
         ).let { snapshot ->
             snapshot.copy(attention = attentionItems(snapshot, attentionSeen))
         }
@@ -2072,6 +2186,12 @@ private val STATUS_RECHECK = 5_000.milliseconds
 private val STATUS_IDLE = 60_000.milliseconds
 private val STATUS_SETTLE = 100.milliseconds
 private val DOCKER_RECONNECT_DELAY = 5.seconds
+
+/** The Traefik of the homelab reads its routes each few seconds. Without a read for this long, it does not use them. */
+private const val PROVIDER_WINDOW_MS = 10 * 60_000L
+
+/** The Traefik of the homelab has the route of the sign-in for this long before the nodes pass the name through. */
+private const val ROUTE_LEAD_MS = 30_000L
 private const val TEARDOWN_STARTED = "the teardown did not finish"
 
 private const val OBSERVE_TIMEOUT_SECONDS = 60

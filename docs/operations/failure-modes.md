@@ -35,6 +35,8 @@ The sign-in and the VPN change as follows:
 - A block of a user or a device does not reach a node until the homelab is up again.
 - The homelab does not know a device that a node created. After the outage, the user of that device signs in again.
 
+With a [trusted node](trusted-node.md#the-sign-in-during-an-outage) that has the sign-in, the trusted node does this in the place of each node. A node then passes the name of the sign-in through and signs nobody in. A device that signs in at the trusted node gets the exit of each node.
+
 See [Connect the Pangolin apps](../vpn/pangolin-apps.md).
 
 ## The sign-in

@@ -16,6 +16,9 @@ object HomelabServices {
     /** The name that the dashboard shows as the container of a service of the host. */
     const val HOST_NAME = "homelab"
 
+    /** The id of the sign-in as a service of the plan. */
+    private const val SIGN_IN_ID = "$HOST_NAME-sign-in"
+
     /** The container of the sign-in in the stack of the homelab, and its port. */
     const val SIGN_IN_CONTAINER = "homegap-sign-in"
     const val SIGN_IN_PORT = 8090
@@ -37,10 +40,14 @@ object HomelabServices {
     /** True if [container] is a container of the stack that the pass reads and that has no label. */
     fun isOwn(container: DockerContainerSummary): Boolean = isSignIn(container) || isMesh(container)
 
-    /** The services, with the address of the host that the mesh agent found. */
-    fun containers(config: AppConfig): List<DockerContainerSummary> {
+    /**
+     * The services, with the address of the host that the mesh agent found. With
+     * [signInAtHome], the nodes pass the name of the sign-in through to the front door, so the
+     * sign-in is no service of its own on a node.
+     */
+    fun containers(config: AppConfig, signInAtHome: Boolean = false): List<DockerContainerSummary> {
         val host = Files.readTextOrNull("${config.meshDir}/${Mesh.HOST_GATEWAY_FILE}")?.trim()?.ifEmpty { null }
-        return containers(config, host)
+        return containers(config, host).filterNot { signInAtHome && it.id == SIGN_IN_ID }
     }
 
     /**
@@ -58,7 +65,7 @@ object HomelabServices {
             Labels.PORT to SIGN_IN_PORT.toString(),
             Labels.HOST to SIGN_IN_CONTAINER,
         )
-        return DockerContainerSummary(id = "$HOST_NAME-sign-in", names = listOf("/$SIGN_IN_CONTAINER"), labels = labels)
+        return DockerContainerSummary(id = SIGN_IN_ID, names = listOf("/$SIGN_IN_CONTAINER"), labels = labels)
     }
 
     private fun ssh(config: AppConfig, hostAddress: String?): DockerContainerSummary? {

@@ -13,7 +13,7 @@ object CertNames {
 
     /**
      * A name and why it is on the certificate. [reason] is `management`, `status`,
-     * `speedtest`, `service` or `frontdoor`. [subject] is the node id or the service key.
+     * `speedtest`, `service`, `frontdoor` or `sign-in`. [subject] is the node id or the service key.
      */
     data class Entry(val name: String, val reason: String, val subject: String?)
 
@@ -41,6 +41,7 @@ object CertNames {
                 }
             }
         }
+        desired.pendingCertNames.forEach { add(it, "sign-in", null) }
         val names = found.keys
         val wildcards = names.filter { it.startsWith("*.") }.map { it.removePrefix("*.") }
         // An ACME server refuses a name that a wildcard in the same order covers.

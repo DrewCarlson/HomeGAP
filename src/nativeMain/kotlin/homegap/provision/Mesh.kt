@@ -395,6 +395,8 @@ object Mesh {
         val homelab: String,
         /** With this, the node also serves the apps while the homelab is away. */
         val control: NodeControl? = null,
+        /** The mesh address of the trusted node that signs devices in while the homelab is away, or null. */
+        val standIn: String? = null,
     )
 
     /**
@@ -444,6 +446,9 @@ object Mesh {
     /** The path of that call. */
     const val NODE_STATE_PATH = "/state"
 
+    /** The path where the agent of a node takes the devices that a trusted node signed in. */
+    const val STAND_IN_PATH = "/stand-in"
+
     /** The TCP port of the mesh address of a node where its agent serves the apps while the homelab is away. */
     const val CONTROL_PORT = 8092
 
@@ -486,6 +491,8 @@ object Mesh {
         appendLine("-A HG-EXIT-IN -i $EXIT_INTERFACE -d ${exit.address} -p icmp -j ACCEPT")
         appendLine("-A HG-EXIT-IN -i $EXIT_INTERFACE -j DROP")
         appendLine("-A HG-EXIT-IN -i $INTERFACE -s ${exit.homelab} -p tcp --dport $listenPort -j ACCEPT")
+        // The trusted node sends the devices that it signs in while the homelab is away.
+        exit.standIn?.let { appendLine("-A HG-EXIT-IN -i $INTERFACE -s $it -p tcp --dport $listenPort -j ACCEPT") }
         appendLine("-A HG-EXIT-IN -p tcp --dport $listenPort -j DROP")
         exit.control?.let { control ->
             // The Traefik of the node is in a container, so it comes from an address of a Docker network.
@@ -545,6 +552,8 @@ object Mesh {
         val peers: List<String> = emptyList(),
         /** The exits of the nodes that answered, with the devices that each one has. */
         val exits: List<ExitStatus> = emptyList(),
+        /** The node that the WireGuard packets of each device come through, by the key of the device. */
+        val via: Map<String, String> = emptyMap(),
     )
 
     const val VPN_INTERFACE = "hg-vpn"

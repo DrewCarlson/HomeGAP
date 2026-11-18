@@ -49,19 +49,23 @@ class TraefikRoutes(private val controller: Controller) : OpenRoutingController 
             call.respond(HttpStatusCode.Unauthorized)
             return
         }
+        controller.providerRead()
         // Before the first plan, an empty configuration (Traefik keeps polling).
         val plan = controller.desired
         val config = controller.config
+        // With the sign-in at home, its name is a name of the homelab and not of the nodes only.
+        val atHome = controller.signInRouteAtHome
         val pageHosts = HomelabTraefik.pageHosts(config)
         // A name that this configuration sends to the orchestrator is not a name of the nodes only.
         val misdirected = plan
-            ?.let { HomelabTraefik.nodeOnlyNames(it, config.signInHost, controller.homelabRouters) }
+            ?.let { HomelabTraefik.nodeOnlyNames(it, config.signInHost.takeIf { !atHome }, controller.homelabRouters) }
             .orEmpty()
             .filter { it !in pageHosts }
         // Traefik reads this configuration from the orchestrator, so the same host has the pages.
         val origin = "http://${request.host()}:${config.speedtest.port}"
         val pages = HomelabTraefik.Pages(pageHosts, origin, privateStatus())
-        val own = HomelabTraefik.Own(dashboardRoute(request.host()), joinRoute())
+        val signIn = config.signInHost?.takeIf { atHome }?.let { HomelabTraefik.SignIn(it, SIGN_IN_URL) }
+        val own = HomelabTraefik.Own(dashboardRoute(request.host()), joinRoute(), signIn)
         val answer = HomelabTraefik.dynamicConfig(misdirected, pages, own)
         call.respondText(answer.toString(), ContentType.Application.Json)
     }
@@ -74,12 +78,11 @@ class TraefikRoutes(private val controller: Controller) : OpenRoutingController 
     }
 
     /** The route of the join, while the config has a trusted node and the join has a name of its own. */
-    @Suppress("HttpUrlsUsage")
     private fun joinRoute(): HomelabTraefik.Join? {
         val config = controller.config
         if (config.trustedNodes.isEmpty()) return null
         val host = TrustedNodes.joinHost(config, controller.desired) ?: return null
-        return HomelabTraefik.Join(host, "http://${HomelabServices.SIGN_IN_CONTAINER}:${HomelabServices.SIGN_IN_PORT}")
+        return HomelabTraefik.Join(host, SIGN_IN_URL)
     }
 
     /**
@@ -100,6 +103,10 @@ class TraefikRoutes(private val controller: Controller) : OpenRoutingController 
 
     companion object {
         const val PATH = "/api/traefik/homelab"
+
+        /** The sign-in container, as the Traefik of the homelab reaches it on the network that they share. */
+        @Suppress("HttpUrlsUsage")
+        private const val SIGN_IN_URL = "http://${HomelabServices.SIGN_IN_CONTAINER}:${HomelabServices.SIGN_IN_PORT}"
 
         /**
          * The request carries the dashboard token, or it is the homelab Traefik's own poll. That

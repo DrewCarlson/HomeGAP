@@ -244,7 +244,8 @@ class ControlSocket(
             val key = live.key ?: return
             addExits(live, device, key)
             val before = live.sent ?: return
-            val now = gateway.siteData(device, node) ?: return
+            // Without the header of a node, the tunnel itself tells the node, after its first packet.
+            val now = gateway.siteData(device, node ?: gateway.cameThrough(key)) ?: return
             val (removed, added) = now.changeFrom(before)
             if (!removed.isEmpty) send("olm/wg/peer/data/remove", peerData(removed))
             if (!added.isEmpty) send("olm/wg/peer/data/add", peerData(added))

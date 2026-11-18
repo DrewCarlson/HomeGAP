@@ -114,6 +114,13 @@ interface TunnelGateway {
      */
     fun siteData(device: Device, node: String?): SiteData? = null
 
+    /**
+     * The id of the node that the tunnel with [publicKey] comes through, or null if this gateway
+     * does not know. It stands in for the header of a node when the nodes pass the name of the
+     * sign-in through.
+     */
+    fun cameThrough(publicKey: String): String? = null
+
     /** The peers of the node exits that hold [publicKey] of [device] now. */
     fun exitSites(device: Device, publicKey: String): List<Site> = emptyList()
 

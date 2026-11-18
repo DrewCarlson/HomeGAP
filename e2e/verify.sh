@@ -20,7 +20,7 @@ for node in na1:172.30.0.10 as1:172.30.0.11; do
   v sh -c "curl -sS --cacert /certs/trust.pem --resolve test.example.net:443:$ip -o /dev/null -w '%{http_code} ' https://test.example.net/grafana; curl -sS --cacert /certs/trust.pem --resolve test.example.net:443:$ip -o /dev/null -w '%{http_code}\n' https://test.example.net/"
   echo "--- passthrough wildcard"
   v sh -c "curl -sS --cacert /certs/trust.pem --resolve media.test.example.net:443:$ip https://media.test.example.net/ | grep -E 'Host:|Hostname'"
-  echo "--- the sign-in through this node, with the certificate that HomeGAP ordered (expect issuer Pebble and 200)"
+  echo "--- the sign-in through this node (expect 200, and issuer Pebble: the node ends TLS. With a trusted node that has the sign-in, the issuer is the test CA of the homelab)"
   v sh -c "curl -sS -v --cacert /certs/trust.pem --resolve signin.test.example.net:443:$ip https://signin.test.example.net/api/v1/ 2>&1 | grep -E 'issuer:|^< HTTP/'"
   echo "--- the status page tells a public visitor that it is no VPN device (expect {\"vpn\":false})"
   v sh -c "curl -sS --cacert /certs/trust.pem --resolve status.test.example.net:443:$ip https://status.test.example.net/status/client; echo"

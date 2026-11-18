@@ -96,11 +96,27 @@ api "$API/trusted" | python3 -c "import json,sys; c=[x for x in json.load(sys.st
 guard sh -c "[ ! -r $DIR/traefik/certs/trusted.key ]" || fail "the user of the machine can read the key"
 
 v() { docker compose exec -T viewer "$@"; }
+# The sign-in through the node at $1: the issuer of its certificate, the status and the answer.
+signin() { v sh -c "curl -sS -v --max-time 8 --cacert /certs/trust.pem --resolve signin.test.example.net:443:$1 https://signin.test.example.net/api/v1/ 2>&1" || true; }
+signin_from() { local answer; until answer=$(signin "$1"); grep -q "issuer: CN=$2" <<<"$answer" && grep -q '< HTTP/2 200' <<<"$answer" && grep -q healthy <<<"$answer"; do sleep 4; done; }
+
+echo "--- the trusted node takes the sign-in from the nodes (expect trusted True)"
+until api "$API/status" | python3 -c "import json,sys; m=json.load(sys.stdin).get('signInMode') or {}; sys.exit(0 if m.get('standIn')=='trusted' and m.get('passthrough') else 1)"; do sleep 5; done
+api "$API/status" | python3 -c "import json,sys; m=json.load(sys.stdin)['signInMode']; print(m['standIn'], m['passthrough'])"
+echo "--- the nodes pass the name of the sign-in through: the Traefik of the homelab ends TLS (expect its test CA on each node)"
+for ip in 172.30.0.10 172.30.0.11; do signin_from "$ip" "HomeGAP E2E CA"; done
+for id in na1 as1; do
+  ON=$(docker compose exec -T "node-$id" cat /opt/homegap/config/traefik/certs/homegap.crt | openssl x509 -noout -ext subjectAltName | grep -c signin || true)
+  [ "$ON" = 0 ] || echo "note: the certificate of $id still has the name of the sign-in (the new order runs)"
+done
+echo "the homelab ends TLS for the sign-in on both nodes"
+
 get() { v sh -c "curl -sS -v --cacert /certs/trust.pem --resolve $1:443:$2 https://$1/ 2>&1"; }
 # With pipefail, `grep -q` ends the command before it and the pipe fails: these read the full text.
-watch_says() { until docker compose exec -T "node-$1" docker logs --tail 2 homegap-maintenance 2>&1 | grep "$2" >/dev/null; do sleep 3; done; }
+# The newest line only: an older line of the same kind is from an outage before this one.
+watch_says() { until docker compose exec -T "node-$1" docker logs --tail 1 homegap-maintenance 2>&1 | grep "$2" >/dev/null; do sleep 3; done; }
 echo "--- the homelab goes away: a passthrough name shows the page with a valid certificate, and the node ends no TLS for it"
-docker compose stop mesh-agent homegap-mesh >/dev/null 2>&1
+docker compose stop mesh-agent homegap-mesh homegap-sign-in >/dev/null 2>&1
 for node in na1:172.30.0.10 as1:172.30.0.11; do
   id=${node%%:*}; ip=${node#*:}
   watch_says "$id" "the trusted node shows the page"
@@ -114,6 +130,9 @@ for node in na1:172.30.0.10 as1:172.30.0.11; do
   OTHERS=$(docker compose exec -T "node-$id" ls /opt/homegap/config/traefik/certs | grep -v '^homegap\.' || true)
   [ -z "$OTHERS" ] || fail "$id holds another certificate: $OTHERS"
 done
+echo "--- the trusted node signs devices in (expect its certificate and a healthy sign-in through each node)"
+for ip in 172.30.0.10 172.30.0.11; do signin_from "$ip" "Pebble"; done
+echo "the trusted node answers the sign-in through both nodes"
 echo "--- a name that the node terminates keeps the page of the node (expect 503)"
 v sh -c "curl -sS -o /dev/null -w '%{http_code}\n' --cacert /certs/trust.pem --resolve wiki.test.example.net:443:172.30.0.10 https://wiki.test.example.net/"
 
@@ -126,12 +145,14 @@ echo "closed"
 
 echo "--- both come back (expect 200 from the homelab)"
 guard sh -c "cd $DIR && docker compose start >/dev/null 2>&1"
-docker compose start homegap-mesh mesh-agent >/dev/null 2>&1
+docker compose start homegap-mesh mesh-agent homegap-sign-in >/dev/null 2>&1
 watch_says na1 "reachable again"
 watch_says as1 "reachable again"
 BACK=$(get test.example.net 172.30.0.10)
 grep '< HTTP/' <<<"$BACK" | tr -d '\r'
 grep -q '< HTTP/2 200' <<<"$BACK" || fail "the homelab does not answer after it came back"
+signin_from 172.30.0.10 "HomeGAP E2E CA"
+echo "the homelab has the sign-in again"
 until api "$API/trusted" | field reachable | grep -qx True; do sleep 3; done
 VIA=$(api "$API/trusted" | field via)
 

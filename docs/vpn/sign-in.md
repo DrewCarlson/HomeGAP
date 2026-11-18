@@ -13,6 +13,8 @@ sign_in:
 
 The `homegap-sign-in` container of the homelab stack serves the sign-in. HomeGAP treats the name as a public service. It gives the name a route on each node, a place in the certificate of the nodes and its DNS records. You add no label.
 
+With a trusted node that has the sign-in, the nodes pass the name through, and your Traefik ends TLS for it. See [Trusted node](../operations/trusted-node.md#the-sign-in-during-an-outage).
+
 <!-- FACT-CHECK: whether sign_in.url can have a name outside `domain` and the extra domains. The source shows only names under the domain. -->
 
 The sign-in container reads the `sign_in` part of the config only when it starts. After each change of that part, or of the client secret, recreate the container:

@@ -79,7 +79,8 @@ The script does these checks:
 - After the accept, the trusted node answers through the tunnel, with a link to each node. The stack publishes no port.
 - A node has the rule that sends the tunnel on, and the homelab sees the tunnel come from the mesh address of a node.
 - The homelab orders the certificate with the request of the trusted node. The homelab has no key for it, and the user of the machine cannot read the key.
-- With the mesh namespace of the homelab stopped, a passthrough name through each node gives 503 with the certificate of the trusted node. With the trusted node stopped too, the node closes the connection.
+- The trusted node takes the sign-in from the nodes: the name of the sign-in gives the certificate of the homelab Traefik through each node.
+- With the mesh namespace of the homelab stopped, a passthrough name through each node gives 503 with the certificate of the trusted node, and the sign-in answers from the trusted node. With the trusted node stopped too, the node closes the connection.
 - With the mesh link of the carrier down, the tunnel moves to the other node.
 
 The last line is `OK: the trusted node`. On a machine that joined already, the script skips the join.

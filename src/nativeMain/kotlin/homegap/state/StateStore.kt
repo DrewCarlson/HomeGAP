@@ -101,6 +101,12 @@ data class TrustedNodeState(
     /** Why the last setup over SSH failed, and its time (epoch ms). */
     val setupError: String? = null,
     val setupAt: Long? = null,
+    /**
+     * The end of the certificate that the node served at its last answer (epoch s). With it, the
+     * node can stand in. The value stays while the node does not answer: a start of the homelab
+     * must not change who stands in.
+     */
+    val certificateEnds: Long? = null,
 )
 
 @Serializable
@@ -122,6 +128,10 @@ data class ControllerState(
     /** The id of the Bunny zone of each extra domain, by the name of the zone. */
     val bunnyZoneIds: Map<String, Long> = emptyMap(),
     val trusted: Map<String, TrustedNodeState> = emptyMap(),
+    /** True while the nodes pass the name of the sign-in through to the front door of the homelab. */
+    val signInAtHome: Boolean = false,
+    /** Who signs devices in while the homelab is away, as of the last pass: `trusted`, `edges` or `none`. */
+    val signInStandIn: String? = null,
 )
 
 class StateStore(private val path: String) {

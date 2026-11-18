@@ -102,6 +102,7 @@ See [The mesh](../reference/mesh.md).
 | --- | --- | --- | --- |
 | `url` | string | None. | The address of the sign-in, for example `https://vpn.example.net`. You put it into the apps. Each node serves it. Without it, there is no sign-in and no VPN. |
 | `passwords` | boolean | `true` | Lets a user sign in with a HomeGAP password. With `false`, HomeGAP accepts only the provider of `oidc`. |
+| `stand_in` | string | `auto` | Who signs devices in while the homelab is away, and who ends TLS for the name of the sign-in: `auto`, `trusted`, `edges` or `none`. See [Trusted node](../operations/trusted-node.md#the-sign-in-during-an-outage). |
 | `join_host` | string | None. | The name that a trusted node joins at. The default is `vpn-join.<domain>` behind a wildcard front door in passthrough mode, and the name of the sign-in in each other case. See [Trusted node](../operations/trusted-node.md#the-name-of-the-join). |
 | `oidc.issuer` | string | None. Necessary with `oidc`. | The address of the OpenID Connect provider. It must start with `https://`. |
 | `oidc.client_id` | string | None. Necessary with `oidc`. | The client id of HomeGAP at the provider. |

@@ -30,6 +30,11 @@ data class DesiredState(
     val dns: List<DesiredDnsRecord>,
     /** The front door of each extra domain that has one. */
     val extraFrontDoors: List<ServiceSpec> = emptyList(),
+    /**
+     * Names that the nodes get on their certificate before they end TLS for them: the name of
+     * the sign-in, when it goes from the front door of the homelab back to the nodes.
+     */
+    val pendingCertNames: List<String> = emptyList(),
 ) {
     /** Each front door: the one of the platform domain first. */
     val frontDoors: List<ServiceSpec> get() = listOfNotNull(frontDoor) + extraFrontDoors

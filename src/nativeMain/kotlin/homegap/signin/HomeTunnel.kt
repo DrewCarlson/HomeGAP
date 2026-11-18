@@ -78,6 +78,8 @@ class HomeTunnel(
         return Connection(listOf(site) + exitSites(roles, publicKey, status), dns.takeIf { resolvers.isNotEmpty() })
     }
 
+    override fun cameThrough(publicKey: String): String? = status()?.via?.get(publicKey)
+
     override fun exitSites(device: Device, publicKey: String): List<Site> =
         rolesOf(device)?.let { exitSites(it, publicKey, status()) }.orEmpty()
 
@@ -90,11 +92,11 @@ class HomeTunnel(
     }
 
     override suspend fun watch() {
-        var last = status()?.exits
+        var last = status()?.let { it.exits to it.via }
         watchDirectory(dir) { it == Mesh.VPN_STATUS_FILE }.collect {
-            val exits = status()?.exits
-            if (exits != last) {
-                last = exits
+            val now = status()?.let { it.exits to it.via }
+            if (now != last) {
+                last = now
                 changed.tryEmit(Unit)
             }
         }

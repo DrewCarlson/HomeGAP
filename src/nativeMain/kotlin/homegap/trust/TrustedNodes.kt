@@ -48,6 +48,8 @@ class TrustedNodes(
         val homelabKey: String?,
         /** The names and the certificate of each trusted node, by its id. */
         val tls: Map<String, Trust.Tls> = emptyMap(),
+        /** What a trusted node needs to sign devices in while the homelab is away, or null if it does not. */
+        val signIn: Trust.SignIn? = null,
     )
 
     /** The address of the join, and true if no node can read what goes through it. */
@@ -148,6 +150,7 @@ class TrustedNodes(
             if (expired) state.updateTrusted(id) { it?.copy(invite = null) }
         }
         publish(ctx)
+        rememberAnswers(ctx.cfg)
         val mesh = ctx.cfg.mesh
         val joined = state.snapshot().trusted.filter { (id, node) -> node.keys != null && ctx.cfg.trustedNode(id) != null }
         if (joined.isEmpty()) return Trust.Plan()
@@ -156,7 +159,7 @@ class TrustedNodes(
         }
         val home = joined.mapNotNull { (id, node) ->
             val network = network(ctx, id, node) ?: return@mapNotNull null
-            val text = Signed.JSON.encodeToString(Trust.State(network, VERSION, images(ctx.cfg), ctx.tls[id]))
+            val text = Signed.JSON.encodeToString(Trust.State(network, VERSION, images(ctx.cfg), ctx.tls[id], ctx.signIn?.copy(node = id)))
             node.keys?.let { Trust.HomePeer(id, it.trust, network.trustAddress, text) }
         }
         return Trust.Plan(
@@ -211,17 +214,25 @@ class TrustedNodes(
      * the homelab is away: the first node that serves a certificate. Null with none.
      */
     fun standIn(cfg: AppConfig): String? {
-        val reached = reached(cfg)
         val stored = state.snapshot().trusted
-        val ready = joined(cfg).firstOrNull { reached[it]?.status?.certificateEnds != null } ?: return null
+        val ready = joined(cfg).firstOrNull { stored[it]?.certificateEnds != null } ?: return null
         return stored[ready]?.let { Trust.meshAddress(cfg.mesh, it.slot) }
+    }
+
+    /** Keeps what each node that joined said about its certificate at its last answer. */
+    private suspend fun rememberAnswers(cfg: AppConfig) {
+        val reached = reached(cfg)
+        for ((id, node) in state.snapshot().trusted) {
+            val ends = reached[id]?.status?.certificateEnds ?: continue
+            if (node.keys != null && node.certificateEnds != ends) state.updateTrusted(id) { it?.copy(certificateEnds = ends) }
+        }
     }
 
     /** The request of the node [id] for its certificate, from its last answer. */
     fun request(cfg: AppConfig, id: String): Trust.Request? = reached(cfg)[id]?.status?.request
 
-    /** The end of the certificate that the node [id] serves (epoch s), from its last answer. */
-    fun certificateEnds(cfg: AppConfig, id: String): Long? = reached(cfg)[id]?.status?.certificateEnds
+    /** The end of the certificate that the node [id] served at its last answer (epoch s). */
+    fun certificateEnds(id: String): Long? = state.trusted(id)?.certificateEnds
 
     /** Each trusted node of the config, and each one that only the state has, for the dashboard. */
     fun status(cfg: AppConfig): List<TrustedNodeDto> {
@@ -247,6 +258,7 @@ class TrustedNodes(
             error = reached?.error?.takeIf { joined },
             via = reached?.status?.via,
             version = reached?.status?.version,
+            signIn = reached?.status?.signIn == true,
             outOfDate = joined && reached?.status?.images?.let { it != images(cfg) } == true,
             updateService = reached?.status?.updateService == true,
             links = reached?.status?.links.orEmpty().map { link ->

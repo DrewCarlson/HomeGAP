@@ -12,6 +12,7 @@ import homegap.identity.Signed
 import homegap.mesh.TunnelCarrier
 import homegap.model.Planner
 import homegap.platform.Crypto
+import homegap.platform.Files
 import homegap.platform.nowMillis
 import homegap.provision.MaintenancePage
 import homegap.provision.Mesh
@@ -265,6 +266,29 @@ class TrustedNodeTest {
         assertContains(script, "HOMEGAP_TRUSTED_DIR='/opt/homegap-trusted' HOMEGAP_UPDATE_SERVICE=yes")
         assertContains(script, "curl -fsSL https://vpn-join.test.example.net/token/install.sh | sh")
         assertTrue(script.lines().last().startsWith("echo \"CODE=$(cat '/opt/homegap-trusted'/state/check-code)"))
+    }
+
+    @Test
+    fun aNodeThatServedACertificateStandsInAlsoWhileItDoesNotAnswer() {
+        val fixture = Fixture()
+        app(fixture) {
+            val token = fixture.invite()
+            join(token, keys())
+            fixture.nodes.takeRequests(fixture.ctx)
+            fixture.nodes.accept(fixture.ctx, "guard")
+            assertNull(fixture.nodes.standIn(fixture.cfg))
+
+            val status = Trust.Status("guard", "0.1.0", keys(), certificateEnds = 2_000_000_000)
+            val file = "${fixture.root}/mesh/${Trust.STATUS_FILE}"
+            Files.writeAtomic(file, Signed.JSON.encodeToString(mapOf("guard" to Trust.Reached(status, fixture.time))))
+            fixture.nodes.plan(fixture.ctx)
+            assertEquals("10.77.0.2", fixture.nodes.standIn(fixture.cfg))
+
+            // The mesh agent of the homelab starts again and has no answer yet.
+            Files.writeAtomic(file, Signed.JSON.encodeToString(mapOf("guard" to Trust.Reached(error = "no answer"))))
+            fixture.nodes.plan(fixture.ctx)
+            assertEquals("10.77.0.2", fixture.nodes.standIn(fixture.cfg))
+        }
     }
 
     @Test

@@ -34,6 +34,9 @@ object HomelabTraefik {
     /** The router and the service of the dashboard. */
     const val DASHBOARD = "homegap-dashboard"
 
+    /** The router and the service of the sign-in while the nodes pass its name through. */
+    const val SIGN_IN = "homegap-sign-in"
+
     /** The router, the service and the middleware of the join of a trusted node. */
     const val JOIN = "homegap-join"
     private const val JOIN_PREFIX = "/join"
@@ -139,8 +142,14 @@ object HomelabTraefik {
      */
     class Join(val host: String, val url: String)
 
+    /**
+     * The route of the sign-in while the nodes pass its name through: the name [host] goes to the
+     * sign-in at [url]. The Traefik of the homelab ends TLS, so no node reads a session token.
+     */
+    class SignIn(val host: String, val url: String)
+
     /** The routes that go to a part of HomeGAP itself. */
-    class Own(val dashboard: Dashboard? = null, val join: Join? = null)
+    class Own(val dashboard: Dashboard? = null, val join: Join? = null, val signIn: SignIn? = null)
 
     private val NO_PAGES = Pages(emptyList(), origin = "")
 
@@ -155,19 +164,23 @@ object HomelabTraefik {
     fun dynamicConfig(misdirected: List<String>, pages: Pages, own: Own = Own()): JsonObject {
         val dashboard = own.dashboard
         val join = own.join
-        if (misdirected.isEmpty() && pages.isEmpty && dashboard == null && join == null) return JsonObject(emptyMap())
+        val signIn = own.signIn
+        val nothing = misdirected.isEmpty() && pages.isEmpty && dashboard == null && join == null && signIn == null
+        if (nothing) return JsonObject(emptyMap())
         return buildJsonObject {
             putJsonObject("http") {
                 putJsonObject("routers") {
                     putRouters(misdirected, pages)
                     dashboard?.let { putDashboardRouter(it) }
                     join?.let { putJoinRouter(it) }
+                    signIn?.let { putSignInRouter(it) }
                 }
-                if (!pages.isEmpty || dashboard != null || join != null) {
+                if (!pages.isEmpty || dashboard != null || join != null || signIn != null) {
                     putJsonObject("services") {
                         if (!pages.isEmpty) putService(PAGES, pages.origin)
                         dashboard?.let { putService(DASHBOARD, it.url) }
                         join?.let { putService(JOIN, it.url) }
+                        signIn?.let { putService(SIGN_IN, it.url) }
                     }
                 }
                 if (dashboard?.allowFrom != null || dashboard?.sso != null || join != null) {
@@ -231,6 +244,15 @@ object HomelabTraefik {
             if (middlewares.isNotEmpty()) {
                 putJsonArray("middlewares") { middlewares.forEach { add(it) } }
             }
+        }
+    }
+
+    private fun JsonObjectBuilder.putSignInRouter(signIn: SignIn) {
+        putJsonObject(SIGN_IN) {
+            put("rule", hostRule(listOf(signIn.host)))
+            put("priority", PAGES_PRIORITY)
+            put("service", SIGN_IN)
+            putJsonObject("tls") {}
         }
     }
 

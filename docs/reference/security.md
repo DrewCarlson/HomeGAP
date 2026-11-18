@@ -107,7 +107,7 @@ A node holds no SSH key, no Bunny key and no key that signs for the homelab. It 
 During an outage of the homelab, a node with an exit signs devices in itself, with a HomeGAP password. It signs such a session with its own key, which the directory does not name. Thus the session gives the exit of that node and nothing at home. The firewall of the node accepts this sign-in only from a Docker network of the node, where its Traefik is. A block during an outage reaches a node only after the homelab is back.
 
 !!! danger "Warning"
-    A node ends TLS for the name of the sign-in. A person with root on a node can read the passwords that users type there. That person can also read the session tokens of the devices that connect through it. With a token, that person can act as its user, with the rights of that user, until you block the user. The password hashes on a node are also open to an offline attack. Use `sign_in.oidc` with a second factor, and rent nodes only from providers that you trust.
+    A node ends TLS for the name of the sign-in. A person with root on a node can read the passwords that users type there. That person can also read the session tokens of the devices that connect through it. With a token, that person can act as its user, with the rights of that user, until you block the user. The password hashes on a node are also open to an offline attack. Use `sign_in.oidc` with a second factor, and rent nodes only from providers that you trust. With a [trusted node](../operations/trusted-node.md#the-sign-in-during-an-outage) that has the sign-in, a node passes the name of the sign-in through and holds no directory. Then this warning applies to the trusted node, and to no node.
 
 ## What a trusted node holds and can do
 

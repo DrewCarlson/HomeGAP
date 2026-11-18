@@ -79,6 +79,40 @@ object Trust {
         val images: TrustedStack.Images? = null,
         /** The names that the node ends TLS for while the homelab is away, and its certificate. */
         val tls: Tls? = null,
+        /** With this, the node signs devices in while the homelab is away. */
+        val signIn: SignIn? = null,
+    )
+
+    /**
+     * What a trusted node needs to sign devices in while the homelab is away. [name] is the name
+     * of the sign-in. [directory] and [devices] are the texts of the files of the homelab: the
+     * directory has the signature of [authorityKey]. [exits] are the exits of the nodes, which
+     * are all that the node can give a device.
+     */
+    @Serializable
+    data class SignIn(
+        val node: String,
+        val name: String,
+        val clientSubnet: String,
+        val utilitySubnet: String,
+        val authorityKey: String,
+        val directory: String = "",
+        val devices: String = "",
+        val exits: List<Exit> = emptyList(),
+    )
+
+    /**
+     * The exit of the node [node]: its public [host] and UDP [port], its [address] in the VPN,
+     * its WireGuard key, and where its agent takes devices on the mesh ([listen], `address:port`).
+     */
+    @Serializable
+    data class Exit(
+        val node: String,
+        val host: String,
+        val port: Int,
+        val address: String,
+        val publicKey: String,
+        val listen: String,
     )
 
     /**
@@ -112,6 +146,8 @@ object Trust {
         val request: Request? = null,
         /** The end of the certificate that the node serves (epoch s), or null with none. */
         val certificateEnds: Long? = null,
+        /** True if the node can sign devices in while the homelab is away. */
+        val signIn: Boolean = false,
     )
 
     /** A trusted node as the mesh agent of the homelab needs it. [state] is the text to send it. */

@@ -9,6 +9,7 @@ import homegap.provision.Trust
 import homegap.reconcile.NodeSlots
 import homegap.setup.SetupScripts
 import homegap.speedtest.TunnelSpeedTest
+import homegap.trust.StandIn
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
@@ -72,6 +73,7 @@ object ConfigLoader {
 
     private fun signInErrors(signIn: SignInConfig): List<String> = buildList {
         signIn.url?.let { if (!it.startsWith("https://")) add("sign_in.url must start with https://") }
+        if (signIn.standIn !in StandIn.VALUES) add("sign_in.stand_in must be auto|trusted|edges|none")
         val oidc = signIn.oidc
         if (oidc == null) {
             if (!signIn.passwords) add("sign_in.passwords is false and sign_in.oidc is not set: no user can sign in")

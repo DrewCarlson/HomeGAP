@@ -50,6 +50,9 @@ class NodeExitService(
 
     /** The devices that this node admitted itself, while the homelab was away. */
     private var local: List<Mesh.VpnPeer> = emptyList()
+
+    /** The devices that the trusted node signed in, while the homelab was away. */
+    private var standIn: List<Mesh.VpnPeer> = emptyList()
     private var server: EmbeddedServer<*, *>? = null
     private var livenessPort: Int? = null
     private var reported: String? = null
@@ -86,6 +89,20 @@ class NodeExitService(
         }
         onState(state)
         return status
+    }
+
+    /**
+     * Takes the devices of the trusted node in [text], in full. Returns the status, or null with
+     * no exit. The devices of the homelab stay as they are.
+     */
+    private suspend fun takeStandIn(text: String): Mesh.ExitStatus? = mutex.withLock {
+        val exit = current ?: return null
+        val wanted = clean(exit, JSON.decodeFromString<List<Mesh.VpnPeer>>(text))
+        if (wanted != standIn) {
+            standIn = wanted
+            sync(exit)
+        }
+        status(exit)
     }
 
     /** Admits [publicKey] at [address] for a device that this node signed in. Returns the exit and its public key. */
@@ -143,7 +160,12 @@ class NodeExitService(
     /** Gives the interface the devices of the homelab and the devices of this node. The homelab wins an address. */
     private suspend fun sync(exit: Mesh.NodeExit) {
         val key = Files.readTextOrNull(keyFile)?.trim().orEmpty()
-        val all = clean(exit, peers + local)
+        val wanted = buildList {
+            addAll(peers)
+            addAll(standIn)
+            addAll(local)
+        }
+        val all = clean(exit, wanted)
         Files.writeAtomic(confFile, Mesh.exitConfig(exit, key, all), OWNER_ONLY)
         wg("syncconf", Mesh.EXIT_INTERFACE, confFile)
     }
@@ -183,7 +205,24 @@ class NodeExitService(
             },
         ) {
             routing {
+                put(Mesh.STAND_IN_PATH) {
+                    // The firewall admits the homelab and the trusted node. Only the trusted node has this path.
+                    val from = call.request.local.remoteAddress
+                    if (from != current?.standIn) return@put call.respondText("", status = HttpStatusCode.Forbidden)
+                    val text = call.receiveText().take(MAX_BODY)
+                    val status = runCatchingCancellable { takeStandIn(text) }.getOrElse { e ->
+                        logger.error { "could not take the devices from the trusted node: ${e.message}" }
+                        return@put call.respondText("", status = HttpStatusCode.InternalServerError)
+                    }
+                    when (status) {
+                        null -> call.respondText("", status = HttpStatusCode.ServiceUnavailable)
+                        else -> call.respondText(JSON.encodeToString(status), ContentType.Application.Json)
+                    }
+                }
                 put(Mesh.NODE_STATE_PATH) {
+                    if (call.request.local.remoteAddress != current?.homelab) {
+                        return@put call.respondText("", status = HttpStatusCode.Forbidden)
+                    }
                     val text = call.receiveText().take(MAX_BODY)
                     val status = runCatchingCancellable { take(text) }.getOrElse { e ->
                         logger.error { "could not take the state from the homelab: ${e.message}" }

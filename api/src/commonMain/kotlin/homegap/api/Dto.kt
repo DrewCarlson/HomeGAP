@@ -43,6 +43,8 @@ data class StatusSnapshot(
     val certificates: CertificatesDto? = null,
     /** The trusted nodes of the config, and each one that the state still has. */
     val trustedNodes: List<TrustedNodeDto> = emptyList(),
+    /** The mode of the sign-in during an outage. Null with no sign-in. */
+    val signInMode: SignInModeDto? = null,
 )
 
 /**
@@ -76,7 +78,17 @@ data class TrustedNodeDto(
     val updateService: Boolean = false,
     /** The certificate of the node for the names that the nodes pass through. Null with no such name. */
     val certificate: TrustedCertificateDto? = null,
+    /** True if the node can sign devices in while the homelab is away. */
+    val signIn: Boolean = false,
 )
+
+/**
+ * Who signs devices in while the homelab is away ([standIn] is `trusted`, `edges` or `none`),
+ * and whether the nodes pass the name of the sign-in through. [note] says why the setting
+ * cannot have its full effect.
+ */
+@Serializable
+data class SignInModeDto(val standIn: String, val passthrough: Boolean, val note: String? = null)
 
 /**
  * The certificate of a trusted node. [state] is `waiting` (the node made no request yet),

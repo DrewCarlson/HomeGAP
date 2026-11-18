@@ -82,6 +82,9 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
 
     @Volatile private var certificateEnds: Long? = null
 
+    /** The sign-in for the time that the homelab is away. The run of the agent makes it. */
+    private var signIn: TrustedSignIn? = null
+
     suspend fun run(): Unit = coroutineScope {
         Files.mkdirs(dir)
         Files.delete("$dir/${TrustedStack.PROBLEM_FILE}")
@@ -89,8 +92,12 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
         Files.writeAtomic("$dir/${TrustedStack.CHECK_CODE_FILE}", CheckCode.of(keys) + "\n")
         reportRunning()
         runCatching { Files.writeAtomic("${traefik.dynamic}/$PAGE_FILE", PAGE_ROUTES) }
-        val joined = stored()?.also { state -> runCatching { tls(state.tls) } }?.network ?: join(keys)
+        signIn = TrustedSignIn(dir, this) { network?.meshAddress }
+        val before = stored()
+        val joined = before?.network ?: join(keys)
         network = joined
+        // The last state of the homelab holds for a start while the homelab is away.
+        before?.let { state -> runCatching { apply(state) } }
         logger.info { "trusted node ${joined.node}: ${joined.meshAddress} on the mesh, ${joined.edges.size} node(s)" }
         serve(keys)
         var applied: String? = null
@@ -107,6 +114,7 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
                 problem = failure
                 if (failure == null) applied = wanted
             }
+            runCatchingCancellable { signIn?.refresh() }
             status = Trust.Status(
                 node = current.node,
                 version = VERSION,
@@ -116,6 +124,7 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
                 images = running(),
                 request = request,
                 certificateEnds = certificateEnds,
+                signIn = signIn?.ready == true,
                 updateService = Files.readTextOrNull("$dir/${TrustedStack.UPDATE_SERVICE_FILE}")?.trim() == "yes",
             )
             withTimeoutOrNull(INTERVAL) { changes.receive() }
@@ -321,7 +330,7 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
         }
         heardAt = nowMillis()
         runCatching { requestUpdate(state.images) }
-        runCatching { tls(state.tls) }.onFailure { logger.error { "cannot keep the certificate: ${it.message}" } }
+        apply(state)
         if (Files.readTextOrNull(stateFile) == text) return
         Files.writeAtomic(stateFile, text, OWNER_ONLY)
         if (state.network != network) {
@@ -402,6 +411,39 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
         logger.info { "the homelab asks for another version of the stack: wrote $file" }
     }
 
+    /** Brings the certificate and the sign-in of this node to [state]. */
+    private fun apply(state: Trust.State) {
+        runCatching { tls(state.tls) }.onFailure { logger.error { "cannot keep the certificate: ${it.message}" } }
+        runCatching { signIn?.apply(state.signIn) }.onFailure { logger.error { "cannot keep the sign-in: ${it.message}" } }
+        runCatching { signInRoutes(state.signIn?.name) }
+    }
+
+    /** Sends the name of the sign-in to the sign-in of this node. Each other name gets the page. */
+    private fun signInRoutes(name: String?) {
+        val file = "${traefik.dynamic}/$SIGN_IN_FILE"
+        if (name == null || !NAME.matches(name)) {
+            Files.delete(file)
+            return
+        }
+        val routes = """
+            |# Managed by HomeGAP: the sign-in of this trusted node while the homelab is away.
+            |http:
+            |  routers:
+            |    homegap-sign-in:
+            |      entryPoints: [websecure]
+            |      rule: "Host(`$name`)"
+            |      priority: $SIGN_IN_PRIORITY
+            |      service: homegap-sign-in
+            |      tls: {}
+            |  services:
+            |    homegap-sign-in:
+            |      loadBalancer:
+            |        servers:
+            |          - url: "http://127.0.0.1:${TrustedSignIn.PORT}"
+            |""".trimMargin()
+        if (Files.readTextOrNull(file) != routes) Files.writeAtomic(file, routes)
+    }
+
     /** Tells `update.sh` which image runs: it waits for this line after an update. */
     private fun reportRunning() {
         val image = env(TrustedStack.HOMEGAP_IMAGE) ?: return
@@ -425,6 +467,11 @@ class TrustedAgent(private val dir: String, private val updateDir: String, priva
         val OWNER_ONLY = "600".toInt(8)
         val JSON = Signed.JSON
         const val PAGE_FILE = "homegap-page.yml"
+        const val SIGN_IN_FILE = "homegap-sign-in.yml"
+
+        /** Above the route of the page, which takes each name. */
+        const val SIGN_IN_PRIORITY = 1000
+        val NAME = Regex("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
         const val RETRY_AFTER = "30"
         const val MAX_NAME = 253
 

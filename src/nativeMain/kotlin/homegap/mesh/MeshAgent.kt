@@ -70,6 +70,10 @@ class MeshAgent(private val dir: String, private val vpnDir: String) {
         Files.chmodPath(dir, "700".toInt(8))
         logger.info { "mesh agent started; waiting for the orchestrator's mesh in $specFile" }
         writeHostGateway()
+        // The last answer of each trusted node holds over a start of the agent.
+        reached = Files.readTextOrNull(trustStatusFile)
+            ?.let { runCatching { json.decodeFromString<Map<String, Trust.Reached>>(it) }.getOrNull() }
+            .orEmpty()
         var applied: String? = null
         var appliedAll: String? = null
         var appliedAt = 0L
@@ -109,7 +113,7 @@ class MeshAgent(private val dir: String, private val vpnDir: String) {
                     }
                     appliedAt = nowMillis()
                 }
-                if (error == null) reportVpn(pushExits(spec, vpnPeers))
+                if (error == null) reportVpn(pushExits(spec, vpnPeers), carriers(spec))
                 if (error == null) reportTrusted(spec.trust)
             }
             val problem = key.exceptionOrNull()?.message ?: error
@@ -295,10 +299,23 @@ class MeshAgent(private val dir: String, private val vpnDir: String) {
         }
     }
 
+    /**
+     * The node that each device of the VPN comes through. A node sends the packets of a device on
+     * with its own mesh address, so the endpoint of the device names the node. The sign-in needs
+     * it when the nodes pass its name through and add no header.
+     */
+    private suspend fun carriers(spec: Mesh.AgentSpec): Map<String, String> {
+        if (spec.vpn == null) return emptyMap()
+        val nodes = spec.peers.associate { it.address to it.id }
+        return WireGuard.peers(Mesh.VPN_INTERFACE).orEmpty().mapNotNull { peer ->
+            nodes[peer.endpoint?.substringBeforeLast(':')]?.let { peer.publicKey to it }
+        }.toMap()
+    }
+
     /** Tells the sign-in server what the VPN has now: the peer of the homelab and the [exits] of the nodes. */
-    private suspend fun reportVpn(exits: List<Mesh.ExitStatus>) {
+    private suspend fun reportVpn(exits: List<Mesh.ExitStatus>, via: Map<String, String>) {
         val status = vpnStatus ?: return
-        val text = json.encodeToString(status.copy(exits = exits.sortedBy { it.node }))
+        val text = json.encodeToString(status.copy(exits = exits.sortedBy { it.node }, via = via))
         if (text == vpnStatusText) return
         runCatchingCancellable { Files.writeAtomic(vpnStatusFile, text, READABLE) }
             .onSuccess { vpnStatusText = text }

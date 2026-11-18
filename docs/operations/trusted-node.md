@@ -169,6 +169,36 @@ The list is also available on the command line:
 homegap trusted-node list
 ```
 
+## The sign-in during an outage
+
+Without a trusted node, each node ends TLS for the name of the sign-in. A person with root on a node can then read the session tokens of the devices that connect through it. During an outage of the homelab, each node signs devices in itself.
+
+A trusted node can take both parts from the nodes. The setting `sign_in.stand_in` selects who has them:
+
+| Value | While the homelab is away | The name of the sign-in on a node |
+| --- | --- | --- |
+| `auto` (default) | The trusted node, if one can. Each node in each other case. | As `trusted` or as `edges`. |
+| `trusted` | The trusted node signs devices in, for the exits of the nodes. | The node passes the name through and reads nothing. |
+| `edges` | Each node signs devices in for its own exit. | The node ends TLS. |
+| `none` | Nobody signs a device in. A connected device keeps its tunnel. | The node passes the name through if it can. |
+
+The trusted node takes the sign-in only if these three things are true:
+
+- A trusted node joined and serves its certificate.
+- A wildcard front door in passthrough mode covers the name of the sign-in.
+- Your Traefik reads its routes from the orchestrator (the HTTP provider). The orchestrator gives it the route of the sign-in.
+
+With `auto`, HomeGAP changes nothing while one of them is not true. With `trusted`, the activity log says which one is missing.
+
+What changes for you when the trusted node takes the sign-in:
+
+- **The certificate of the sign-in.** Your Traefik ends TLS for the name of the sign-in, so it needs a certificate for that name. A wildcard certificate for the domain covers it. The certificate of the nodes loses the name, and HomeGAP orders it again one time.
+- **During an outage.** The node sends the name of the sign-in to the trusted node, as it does each passthrough name. The trusted node signs a device in and sends its WireGuard key to the exit of each node. As with a node, the device gets the exits only, and a HomeGAP password is the only way to sign in.
+- **If the trusted node is away too.** Nobody signs a device in. HomeGAP does not give the sign-in back to the nodes for that time, because that puts the tokens back on the nodes.
+- **The node of a device.** A node that passes the name through cannot tell the sign-in its id. The homelab reads the node from the tunnel of the device, after the first packet. The device then gets the public names of that node a moment later.
+
+The **Nodes** page shows nothing new for this. The activity log has an entry in the `sign-in` domain after each change, and the status (`GET /api/status`) has the mode in `signInMode`.
+
 ## Limits
 
 - This version takes one trusted node.
