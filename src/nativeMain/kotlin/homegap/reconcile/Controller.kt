@@ -597,6 +597,8 @@ class Controller(
 
     /** Why a front door does not get the address of the client. The status shows each as a label error. */
     @Volatile private var clientAddressIssues: List<LabelIssue> = emptyList()
+    private val newLabelErrors = NewIssues()
+    private val newLabelWarnings = NewIssues()
 
     /**
      * Asks each front door that is a Traefik if its entry point trusts the mesh container for the
@@ -865,8 +867,8 @@ class Controller(
                     .map { it.ipAddress }
                     .filter { it.isNotBlank() }
                     .toSet()
-                plan.labelErrors.forEach { log.error("discovery", it.message, it.container) }
-                plan.labelWarnings.forEach { log.warn("discovery", it.message, it.container) }
+                newLabelErrors.of(plan.labelErrors).forEach { log.error("discovery", it.message, it.container) }
+                newLabelWarnings.of(plan.labelWarnings).forEach { log.warn("discovery", it.message, it.container) }
                 if (dryRun) logDesired(plan)
             }
             val discoveryOk = containers != null && routers != null
