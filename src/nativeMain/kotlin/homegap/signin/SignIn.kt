@@ -202,6 +202,9 @@ class SignIn(
         /** The name of the sign-in server of the homelab in [Directory.issuers]. */
         const val ISSUER = "homelab"
         const val PUBLIC_KEY_FILE = "issuer.pub"
+
+        /** The answer of a server that has no directory yet. */
+        const val NOT_READY = "The sign-in is not ready"
         val CODE_LIFETIME = 10.minutes
         val SESSION_LIFETIME = 30.days
         val TUNNEL_TOKEN_LIFETIME = 7.days

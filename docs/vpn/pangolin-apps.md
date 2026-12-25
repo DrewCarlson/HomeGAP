@@ -38,6 +38,7 @@ Each node serves this address. Bunny DNS sends the device to a healthy node, so 
 9. On the **Access** page, find the device in **Devices**. Make sure that it shows `online`, with the node that it connects through.
 
 <!-- FACT-CHECK: the download links are from the old page. The source does not show them. -->
+<!-- FACT-CHECK: the labels **Resources** and **Use as Exit Node**, and that each app shows the list. They are from the source of the apps (Android 0.12.0, iOS 0.15.1, macOS 0.16.2, Windows 0.19.2, Linux 0.4.2). The list was not opened in an app against this build. -->
 <!-- FACT-CHECK: the labels of the Android, iOS, Windows and Linux apps for the self-hosted server and for the address field. The source shows only the macOS dialog in docs/img/pangolin/01-pangolin-setup.png. -->
 
 For each page of the sign-in and its messages, see [What a user sees](sign-in.md#what-a-user-sees).
@@ -66,7 +67,7 @@ For each page of the sign-in and its messages, see [What a user sees](sign-in.md
     ```yaml
     services:
       olm:
-        image: docker.io/fosrl/olm:1.10.1
+        image: docker.io/fosrl/olm:1.11.2
         restart: unless-stopped
         cap_add: [NET_ADMIN]
         devices: ["/dev/net/tun"]
@@ -89,8 +90,34 @@ The machine gets the private services of its roles, as a device of a user does. 
 - The organization is **HomeGAP**. HomeGAP has one organization, so there is nothing to select.
 - The status is **Connected** when the homelab answers the probe of the app inside the tunnel.
 - **Exit Node** lists **Exit via <node>** for each node and **Exit via homelab**. The config must enable them, and a role of the user must permit them. See [Exits and tunnel DNS](exit-nodes.md).
+- **Resources** lists the private services that the roles of the user permit, by their hostnames, and the exits. For a private service, the app copies the hostname. For an exit, the app has **Use as Exit Node**. The list has a search field.
+- The settings of the app show no setting that the server manages. HomeGAP sends the DNS servers when the tunnel starts.
 - If you block or delete the device, or block or remove its user, the app disconnects. It shows "Your access ended. Sign in again."
 - After 30 days, the session ends, and the app asks the user to sign in again.
+- A sign-in that has no list of users yet answers "The sign-in is not ready". The app keeps its account and shows that the server is away.
+
+The resource list needs one of these versions, or a later one:
+
+| App | Version |
+| --- | --- |
+| Android | 0.11.0 |
+| iOS | 0.14.0 |
+| macOS | 0.15.0 |
+| Windows | 0.18.0 |
+| Linux | 0.3.0 |
+
+During an outage of the homelab, the list shows only the exits that the device can use. The private services return with the homelab.
+
+## The Pangolin command line client
+
+`pangolin` is the command line client for a person. It signs in at the same address as the apps.
+
+- `pangolin list aliases` lists the private services that the roles of the user permit.
+- `pangolin ssh` and `pangolin apply blueprint` need parts of a Pangolin server that HomeGAP does not have. They stop with the message of a call that HomeGAP does not know.
+- `ssh` with the hostname of a private service works through the tunnel.
+- `pangolin configure` finds no AI gateway, because HomeGAP has none.
+
+<!-- FACT-CHECK: the commands are from the source of the client 0.24.3. They were not run against this build. -->
 
 ## What a connected device reaches
 
@@ -123,7 +150,11 @@ For other names, HomeGAP gives the app the DNS servers of `vpn.tunnel_dns.resolv
 - A user needs a HomeGAP user with the same email address, also with an OpenID Connect provider.
 - A HomeGAP password has no second factor. A second factor comes from the provider.
 - A machine gets no list of exits.
-- The HomeGAP harness runs `olm` 1.10.1. The calls of the apps come from the source of the Android app 0.8.3.
+- A resource shows its hostname only. The apps have no **Open in Browser** and no SSH command for it.
+- HomeGAP manages no setting of the apps, and it has no DNS filter and no restart of an app from the server.
+- The HomeGAP harness runs `olm` 1.11.2.
+- The calls of the apps come from the source of these versions: Android 0.12.0, iOS 0.15.1, macOS 0.16.2, Windows 0.19.2 and Linux 0.4.2.
+- The calls of the command line client come from version 0.24.3.
 
 <!-- FACT-CHECK: which versions of the Android, iOS and desktop apps connect to this build. PLAN.md says that the Android app was not run against this build and that only its source was read. -->
 

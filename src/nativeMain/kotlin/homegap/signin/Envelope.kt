@@ -1,6 +1,7 @@
 package homegap.signin
 
 import homegap.VERSION
+import homegap.identity.User
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -19,6 +20,22 @@ suspend fun ApplicationCall.answer(data: JsonElement) = envelope(HttpStatusCode.
 suspend fun ApplicationCall.fail(status: HttpStatusCode, message: String) = envelope(status, JsonNull, message)
 
 fun ApplicationCall.sessionToken(): String? = request.cookies[SESSION_COOKIE]?.takeIf { it.isNotBlank() }
+
+/**
+ * The user of the session of the call. Without one, the call gets its answer here and the result
+ * is null. The apps ask the user to sign in again after a 401, so a server that has no directory
+ * yet answers 503.
+ */
+suspend fun ApplicationCall.sessionUser(signIn: SignIn): User? {
+    val session = sessionToken()
+    val user = session?.let { signIn.user(it) }
+    when {
+        user != null -> Unit
+        session != null && signIn.users() == null -> fail(HttpStatusCode.ServiceUnavailable, SignIn.NOT_READY)
+        else -> fail(HttpStatusCode.Unauthorized, "Unauthorized")
+    }
+    return user
+}
 
 /** The form of each answer of the Pangolin API. */
 private suspend fun ApplicationCall.envelope(status: HttpStatusCode, data: JsonElement, message: String) {

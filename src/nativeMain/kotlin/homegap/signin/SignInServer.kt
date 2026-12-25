@@ -23,6 +23,7 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.origin
+import io.ktor.server.request.path
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
@@ -183,8 +184,8 @@ class SignInServer(
             route("/api/v1") {
                 appApi.init(this)
                 control.init(this)
-                get { call.answer(buildJsonObject { put("status", "healthy") }) }
-                get("/") { call.answer(buildJsonObject { put("status", "healthy") }) }
+                get { call.health() }
+                get("/") { call.health() }
                 post("/auth/device-web-auth/start") { call.start() }
                 get("/auth/device-web-auth/poll/{code}") { call.poll() }
                 get("/user") { call.user() }
@@ -192,6 +193,8 @@ class SignInServer(
                     call.sessionToken()?.let { signIn.end(it) }
                     call.answer(JsonNull)
                 }
+                // The command line client takes an answer with no body as a success, so each unknown call gets one.
+                route("{...}") { handle { call.fail(HttpStatusCode.NotFound, "No such call: ${call.request.path()}") } }
             }
             joins?.init(this)
             get("/auth/login/device") { call.showForm() }
@@ -233,8 +236,17 @@ class SignInServer(
         }
     }
 
+    /**
+     * The check of the apps and of the nodes that the server runs. A server with no directory
+     * knows no user. With this answer, an app keeps its account and shows that the server is away.
+     */
+    private suspend fun ApplicationCall.health() {
+        if (signIn.users() == null) return fail(HttpStatusCode.ServiceUnavailable, SignIn.NOT_READY)
+        answer(buildJsonObject { put("status", "healthy") })
+    }
+
     private suspend fun ApplicationCall.user() {
-        val user = sessionToken()?.let { signIn.user(it) } ?: return fail(HttpStatusCode.Unauthorized, "Unauthorized")
+        val user = sessionUser(signIn) ?: return
         answer(
             buildJsonObject {
                 put("userId", user.id)

@@ -49,8 +49,11 @@ data class SiteData(val siteId: Int, val remoteSubnets: List<String>, val aliase
     val isEmpty: Boolean get() = remoteSubnets.isEmpty() && aliases.isEmpty()
 }
 
-/** What the device needs to start its tunnel. */
-class Connection(val sites: List<Site>, val dns: DnsConfig? = null)
+/**
+ * What the device needs to start its tunnel. [exits] has the ids of the [sites] that are the exit
+ * of a node. Such a peer can go and return while the device is connected.
+ */
+class Connection(val sites: List<Site>, val dns: DnsConfig? = null, val exits: Set<Int> = emptySet())
 
 /** A node that the app measures before it connects. */
 @Serializable
@@ -72,6 +75,8 @@ data class ExitResource(
     val siteNames: List<String>,
     val mode: String = "gateway",
     val enabled: Boolean = true,
+    /** HomeGAP does not know the state of an exit, so each one counts as online. */
+    val siteOnlines: List<Boolean> = siteIds.map { true },
 )
 
 /**
@@ -84,6 +89,12 @@ interface TunnelGateway {
 
     /** The exits for a device with [roles]. */
     fun exits(roles: List<String>): List<ExitResource> = emptyList()
+
+    /**
+     * The private names for a device with [roles], as rows of the resource list of the apps. A
+     * gateway without the peer of the homelab gives none, because its tunnel carries none.
+     */
+    fun resources(roles: List<String>): List<LauncherResource> = emptyList()
 
     /**
      * Admits [publicKey] as the key of [device] and returns the peers for it. [node] is the id of
@@ -131,6 +142,22 @@ interface TunnelGateway {
 
     /** The peers of the node exits that hold [publicKey] of [device] now. */
     fun exitSites(device: Device, publicKey: String): List<Site> = emptyList()
+
+    /**
+     * False while this gateway cannot read which exits run. The server then keeps the peers of a
+     * connected device as they are.
+     */
+    val exitsKnown: Boolean get() = true
+
+    /**
+     * The exits of [exits] that a device with [roles] can no longer select. With null, the exits
+     * that this gateway knows. An exit that only does not run now is not one of them, because the
+     * app must return to it when it runs again.
+     */
+    fun deniedExits(roles: List<String>, exits: Set<Int>? = null): Set<Int> = emptySet()
+
+    /** The DNS settings that [device] has now, or null if this gateway gives it none. */
+    fun dns(device: Device): DnsConfig? = null
 
     /** Runs for the life of the server and makes [changes] emit when an exit changes. */
     suspend fun watch() {}

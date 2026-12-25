@@ -35,6 +35,10 @@ The mesh agent of the homelab sends each node the devices that have a role for t
 
 The app gets the exit of a node only after that node has the key of the device. A node that gets the key after the device connected sends its exit to the app at that time. The device needs no new connection. A node that does not answer the mesh agent is not in the list.
 
+When a node does not answer the mesh agent, HomeGAP removes the peer of its exit from each connected app. An app that uses this exit keeps it selected. It sends no traffic around the exit, so the device has no internet during that time. The app uses the exit again when the node answers.
+
+<!-- FACT-CHECK: what an app does while its selected exit has no peer, and after the peer returns. The statements are from the source of olm 1.12.0 and were not run against an app. -->
+
 Through this exit, a device reaches the internet. It does not reach a private range, the mesh or another device. On the node itself, it reaches only the probe of the app and ping.
 
 The key of the exit stays on the node, in the folder `agent-state` of the install folder.
@@ -65,13 +69,19 @@ vpn:
 
 When a device connects, HomeGAP gives the app these servers and enables DNS through the tunnel. The firewall of the homelab lets the device reach each server on port 53 (TCP and UDP). A lookup to a server that is not in the list gets no answer.
 
+A change of the servers or of the roles reaches a connected app at once. The device needs no new connection. An app that connects again after a sleep gets the servers again.
+
+An app that loses the servers stops DNS through the tunnel. It continues to answer the names of your private services. It sends other lookups to the last servers, outside the tunnel, until the user connects again.
+
+<!-- FACT-CHECK: what each app does after it loses the servers. The statements are from the source of olm 1.12.0 and were not run against an app. -->
+
 The servers are at the homelab only. The exits of the nodes do not carry them, so tunnel DNS does not work while the homelab is down.
 
 The names of your private services do not use these servers. The app answers them itself. See [DNS](pangolin-apps.md#dns).
 
 ## If you disable an exit
 
-After you set `nodes` or `homelab` to `false`, the apps do not list those exits, and the firewall rules for them go. With `nodes: false`, a node has no `hg-exit` interface.
+After you set `nodes` or `homelab` to `false`, the apps do not list those exits, and the firewall rules for them go. A connected app that uses such an exit stops its use at once, and the traffic of the device then goes directly to the internet. The same applies to a user who loses the role for the exits. An app that was not connected at that time stops the use when it connects again. With `nodes: false`, a node has no `hg-exit` interface.
 
 ## Ports
 

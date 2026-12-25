@@ -353,7 +353,7 @@ services:
   # (`homegap machine add`):
   #   OLM_ID=… OLM_SECRET=… CLIENT_NODE_IP=172.30.0.10 docker compose --profile client up -d client
   client:
-    image: docker.io/fosrl/olm:1.10.1
+    image: docker.io/fosrl/olm:1.11.2
     profiles: [client]
     cap_add: [NET_ADMIN]
     devices: ["/dev/net/tun"]

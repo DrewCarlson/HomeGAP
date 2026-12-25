@@ -9,6 +9,7 @@ import homegap.platform.Crypto
 import homegap.platform.Files
 import homegap.provision.Mesh
 import homegap.signin.Device
+import homegap.signin.DnsConfig
 import homegap.signin.HomeTunnel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -18,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 
 class HomeTunnelTest {
@@ -62,6 +64,28 @@ class HomeTunnelTest {
         writeStatus(exit("us-virginia", 11, key))
         val guest = HomeTunnel(dir, "vpn.example.net") { directory.copy(vpn = VpnAccess(nodeExitRoles = listOf("Admin"))) }
         assertEquals(emptyList(), guest.exitSites(device, key))
+    }
+
+    @Test
+    fun anExitIsDeniedOnlyWhenTheRolesDoNotPermitIt() {
+        writeStatus(exit("us-virginia", 11, key))
+        val roles = listOf("Member")
+        // The homelab is no exit here. A node that does not answer is not in the status. Its exit stays permitted.
+        assertEquals(setOf(1), tunnel.deniedExits(roles))
+        assertEquals(emptySet(), tunnel.deniedExits(roles, setOf(11, 12)))
+        val closed = HomeTunnel(dir, "vpn.example.net") { directory.copy(vpn = VpnAccess(exitRoles = roles)) }
+        assertEquals(setOf(11), closed.deniedExits(roles))
+        assertEquals(setOf(12), closed.deniedExits(roles, setOf(1, 12)))
+    }
+
+    @Test
+    fun aDeviceGetsTheDnsServersOfItsRoles() {
+        assertNull(tunnel.dns(device))
+        val access = VpnAccess(resolvers = listOf("9.9.9.10"), resolverRoles = listOf("Member"))
+        val withServers = HomeTunnel(dir, "vpn.example.net") { directory.copy(vpn = access) }
+        assertEquals(DnsConfig(listOf("9.9.9.10:53"), overrideDns = true, tunnelDns = true), withServers.dns(device))
+        val forOthers = access.copy(resolverRoles = listOf("Ops"))
+        assertNull(HomeTunnel(dir, "vpn.example.net") { directory.copy(vpn = forOthers) }.dns(device))
     }
 
     @Test

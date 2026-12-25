@@ -2,6 +2,7 @@ package homegap.signin
 
 import homegap.identity.Directory
 import homegap.identity.NodeNames
+import homegap.identity.Resource
 import homegap.identity.Signed
 import homegap.platform.Files
 import homegap.platform.watchDirectory
@@ -60,9 +61,7 @@ class HomeTunnel(
                 .map { status() }
                 .first { it != null && publicKey in it.peers }
         } ?: error("the VPN peer gave no answer")
-        val users = directory()
         val data = siteData(device, node) ?: error("the device has no access")
-        val resolvers = users?.vpn?.resolversFor(roles).orEmpty()
         val site = Site(
             siteId = SITE_ID,
             name = SITE_NAME,
@@ -73,10 +72,25 @@ class HomeTunnel(
             remoteSubnets = data.remoteSubnets,
             aliases = data.aliases,
         )
-        val dns = DnsConfig(resolvers.map { "$it:$DNS_PORT" }, overrideDns = true, tunnelDns = true)
         // A node that has no key yet comes later, through watch().
-        return Connection(listOf(site) + exitSites(roles, publicKey, status), dns.takeIf { resolvers.isNotEmpty() })
+        val exits = exitSites(roles, publicKey, status)
+        return Connection(listOf(site) + exits, dns(device), exits.map { it.siteId }.toSet())
     }
+
+    override fun deniedExits(roles: List<String>, exits: Set<Int>?): Set<Int> {
+        val access = directory()?.vpn ?: return emptySet()
+        val asked = exits ?: (status()?.exits.orEmpty().map(::siteIdOf) + SITE_ID).toSet()
+        return asked.filterNot { if (it == SITE_ID) access.exitFor(roles) else access.nodeExitFor(roles) }.toSet()
+    }
+
+    override fun dns(device: Device): DnsConfig? {
+        val roles = rolesOf(device) ?: return null
+        val resolvers = directory()?.vpn?.resolversFor(roles).orEmpty()
+        if (resolvers.isEmpty()) return null
+        return DnsConfig(resolvers.map { "$it:$DNS_PORT" }, overrideDns = true, tunnelDns = true)
+    }
+
+    override val exitsKnown: Boolean get() = status() != null
 
     override fun cameThrough(publicKey: String): String? = status()?.via?.get(publicKey)
 
@@ -105,12 +119,30 @@ class HomeTunnel(
     override fun siteData(device: Device, node: String?): SiteData? {
         val roles = rolesOf(device) ?: return null
         val users = directory()
-        val reachable = users?.resources.orEmpty().filter { it.allows(roles) }.map { Alias(it.name, it.address) }
+        val reachable = reachable(roles).map { Alias(it.name, it.address) }
         val names = reachable.map { it.alias }.toSet()
         val public = publicAliases(users?.nodeNames.orEmpty(), node).filter { it.alias !in names }
         // The app sends the lookups for these servers to this peer, which sends them on.
         val resolvers = users?.vpn?.resolversFor(roles).orEmpty()
         return SiteData(SITE_ID, resolvers.map { "$it/32" }, reachable + public)
+    }
+
+    override fun resources(roles: List<String>): List<LauncherResource> {
+        val site = LauncherSite(SITE_ID, SITE_NAME, online = status() != null)
+        return reachable(roles).map { LauncherResource.host(resourceIdOf(it), it.name, site) }
+    }
+
+    /** The private names that a device with [roles] gets. The list of the apps and the tunnel use the same names. */
+    private fun reachable(roles: List<String>): List<Resource> =
+        directory()?.resources.orEmpty().filter { it.allows(roles) }
+
+    /**
+     * The id of a private name for the apps. The directory has none, so it comes from the address
+     * of the name, which the name keeps. It is above the id of each exit.
+     */
+    private fun resourceIdOf(resource: Resource): Int {
+        val host = resource.address.split('.').takeLast(HOST_PARTS).fold(0) { sum, part -> sum * BYTE + part.toInt() }
+        return FIRST_RESOURCE_ID + host
     }
 
     override fun exits(roles: List<String>): List<ExitResource> {
@@ -159,6 +191,9 @@ class HomeTunnel(
         const val SITE_ID = 1
         const val SITE_NAME = "homelab"
         const val DNS_PORT = 53
+        const val FIRST_RESOURCE_ID = 1000
+        const val HOST_PARTS = 3
+        const val BYTE = 256
         val ADMIT_TIMEOUT = 10.seconds
     }
 }

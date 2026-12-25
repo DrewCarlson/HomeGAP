@@ -1,6 +1,7 @@
 package homegap.signin
 
 import homegap.VERSION
+import homegap.identity.Directory
 import homegap.identity.Keys
 import homegap.identity.Signed
 import homegap.identity.User
@@ -13,8 +14,10 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -39,6 +42,11 @@ class AppApi(private val signIn: SignIn, private val devices: Devices, private v
         get("/org/{org}") { call.withUser { answer(buildJsonObject { put("org", organisation()) }) } }
         get("/org/{org}/user/{user}/check") { call.withUser { answer(buildJsonObject { put("allowed", true) }) } }
         get("/org/{org}/site-resources") { call.withUser { exits(it) } }
+        get("/org/{org}/launcher/resources") { call.withUser { resources(it) } }
+        post("/org/{org}/launcher/invalidate-cache") { call.withUser { answer(JsonNull) } }
+        get("/org/{org}/user-resource-aliases") { call.withUser { aliases(it) } }
+        get("/org/{org}/my-client-settings") { call.withUser { answer(NO_SETTINGS) } }
+        post("/auth/olm/client-settings") { call.deviceSettings() }
         post("/user/{user}/olm/recover") { call.withUser { fail(HttpStatusCode.NotFound, "No device to recover") } }
         put("/user/{user}/olm") { call.withUser { createDevice(it) } }
         get("/user/{user}/olm/{olm}") { call.withUser { showDevice(it) } }
@@ -47,7 +55,7 @@ class AppApi(private val signIn: SignIn, private val devices: Devices, private v
 
     /** Runs [block] for the user of the session. The id in the path, if there is one, must be that user. */
     private suspend fun ApplicationCall.withUser(block: suspend ApplicationCall.(User) -> Unit) {
-        val user = sessionToken()?.let { signIn.user(it) } ?: return fail(HttpStatusCode.Unauthorized, "Unauthorized")
+        val user = sessionUser(signIn) ?: return
         val named = parameters["user"]
         if (named != null && named != user.id) return fail(HttpStatusCode.Forbidden, "Not your user")
         val org = parameters["org"]
@@ -86,11 +94,73 @@ class AppApi(private val signIn: SignIn, private val devices: Devices, private v
         },
     )
 
-    /** The exits for the picker of the app. The app asks for pages until one is empty. */
+    /** The exits for the picker of the app. The app asks for the next page while a page is full. */
     private suspend fun ApplicationCall.exits(user: User) {
-        val first = (request.queryParameters["page"] ?: "1") == "1"
-        val exits = if (first) gateway.exits(user.roles) else emptyList()
-        answer(buildJsonObject { put("siteResources", WIRE.encodeToJsonElement(exits)) })
+        val query = request.queryParameters
+        val exits = gateway.exits(user.roles).filter { query["mode"] == null || query["mode"] == it.mode }
+        val page = Page.from(query, PAGE_SIZE)
+        answer(
+            buildJsonObject {
+                put("siteResources", WIRE.encodeToJsonElement(page.of(exits)))
+                put("pagination", page.pagination(exits.size))
+            },
+        )
+    }
+
+    /**
+     * The resource list of the apps: the private names of the user and the exits. The command
+     * line client asks for the group of the AI gateways, which HomeGAP does not have, and it
+     * must get no row for it.
+     */
+    private suspend fun ApplicationCall.resources(user: User) {
+        val query = request.queryParameters
+        val listed = (query["groupKey"] ?: ALL_GROUPS) == ALL_GROUPS && query["resourceType"] != PUBLIC
+        val exits = gateway.exits(user.roles).map(LauncherResource::exit)
+        val rows = if (listed) gateway.resources(user.roles) + exits else emptyList()
+        val wanted = query["query"].orEmpty().trim()
+        val sorted = rows.filter { it.matches(wanted) }.sortedBy { it.name.lowercase() }
+        val ordered = if (query["order"] == DESCENDING) sorted.reversed() else sorted
+        val page = Page.from(query, LIST_PAGE_SIZE)
+        answer(
+            buildJsonObject {
+                put("resources", WIRE.encodeToJsonElement(page.of(ordered)))
+                put("pagination", page.pagination(ordered.size))
+            },
+        )
+    }
+
+    /** The private names of the user for `pangolin list aliases`. HomeGAP has no labels and no approvals. */
+    private suspend fun ApplicationCall.aliases(user: User) {
+        val query = request.queryParameters
+        val listed = query["labels"].isNullOrBlank() && query["status"] != PENDING
+        val names = if (listed) gateway.resources(user.roles).mapNotNull { it.alias }.sorted() else emptyList()
+        val page = Page.from(query, LIST_PAGE_SIZE)
+        val shown = page.of(names)
+        answer(
+            buildJsonObject {
+                put("aliases", WIRE.encodeToJsonElement(shown))
+                if (query["includeLabels"] == "true") {
+                    putJsonArray("items") {
+                        shown.forEach { name ->
+                            addJsonObject {
+                                put("alias", name)
+                                putJsonArray("labels") {}
+                            }
+                        }
+                    }
+                }
+                put("pagination", page.pagination(names.size))
+            },
+        )
+    }
+
+    /** A machine asks for the settings that the server manages, with its id and secret. HomeGAP manages none. */
+    private suspend fun ApplicationCall.deviceSettings() {
+        val body = body()
+        val users = signIn.users() ?: return fail(HttpStatusCode.ServiceUnavailable, SignIn.NOT_READY)
+        holder(users, body.text("olmId").orEmpty(), body.text("secret").orEmpty())
+            ?: return fail(HttpStatusCode.Unauthorized, "Olm ID or secret is incorrect")
+        answer(NO_SETTINGS)
     }
 
     private suspend fun ApplicationCall.createDevice(user: User) {
@@ -130,13 +200,9 @@ class AppApi(private val signIn: SignIn, private val devices: Devices, private v
         val body = body()
         val id = body.text("olmId").orEmpty()
         val secret = body.text("secret").orEmpty()
-        val users = signIn.users() ?: return fail(HttpStatusCode.ServiceUnavailable, "The sign-in is not ready")
-        val machine = users.machine(id)
-        val device = when {
-            machine == null -> userDevice(id, secret, body.text("userToken"))
-            machine.blocked || !Crypto.constantTimeEquals(machine.secretHash, Keys.fingerprint(secret)) -> null
-            else -> devices.machine(machine.id, machine.name)
-        }
+        val users = signIn.users() ?: return fail(HttpStatusCode.ServiceUnavailable, SignIn.NOT_READY)
+        val device = holder(users, id, secret)
+            ?.takeIf { users.machine(id) != null || hasSession(it, body.text("userToken")) }
         if (device == null) {
             logger.warn { "refused a token for the device '${id.take(MAX_LOGGED)}'" }
             return fail(HttpStatusCode.Unauthorized, "Unauthorized")
@@ -150,11 +216,15 @@ class AppApi(private val signIn: SignIn, private val devices: Devices, private v
         )
     }
 
-    private fun userDevice(id: String, secret: String, session: String?): Device? {
-        val device = devices.verify(id, secret) ?: return null
-        val user = session?.let { signIn.user(it) } ?: return null
-        return device.takeIf { it.userId == user.id }
+    /** The machine or the device of a user that has the id [id] and the secret [secret], or null. */
+    private fun holder(users: Directory, id: String, secret: String): Device? {
+        val machine = users.machine(id) ?: return devices.verify(id, secret)
+        val proven = !machine.blocked && Crypto.constantTimeEquals(machine.secretHash, Keys.fingerprint(secret))
+        return if (proven) devices.machine(machine.id, machine.name) else null
     }
+
+    private fun hasSession(device: Device, session: String?): Boolean =
+        session?.let { signIn.user(it) }?.id == device.userId
 
     private suspend fun ApplicationCall.body(): JsonObject {
         val text = receiveText().take(MAX_BODY)
@@ -168,6 +238,14 @@ class AppApi(private val signIn: SignIn, private val devices: Devices, private v
         const val ORG_ID = "homegap"
         const val ORG_NAME = "HomeGAP"
         private const val PAGE_SIZE = 100
+        private const val LIST_PAGE_SIZE = 20
+        private const val ALL_GROUPS = "__all__"
+        private const val PUBLIC = "public"
+        private const val DESCENDING = "desc"
+        private const val PENDING = "pending"
+
+        /** HomeGAP manages no setting of the apps. The DNS servers go to the app with the start of its tunnel. */
+        private val NO_SETTINGS = buildJsonObject { put("settings", JsonNull) }
         private const val MAX_BODY = 8192
         private const val MAX_LOGGED = 40
     }

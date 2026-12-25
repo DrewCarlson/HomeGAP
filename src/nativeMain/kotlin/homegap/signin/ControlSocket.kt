@@ -12,6 +12,7 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -80,6 +81,11 @@ class ControlSocket(
         // An app that runs its tunnel does not start it again after a new connection. Only the
         // server of the homelab can keep that tunnel. A different server ends a connection that
         // starts no tunnel, so the app goes back to the homelab when the homelab answers again.
+        // A change of the directory reaches the app at once: it needs no new connection for a new name.
+        // The collection starts first, so no change between the start of the tunnel and now is lost.
+        val updates = launch(start = CoroutineStart.UNDISPATCHED) {
+            gateway.changes.collect { update(live, device, node) }
+        }
         val resumed = if (gateway.home) resume(device, node) else null
         val idle = if (gateway.home) null else launch {
             delay(IDLE)
@@ -88,14 +94,9 @@ class ControlSocket(
             close(CloseReason(CloseReason.Codes.NORMAL, "no tunnel"))
         }
         if (resumed != null) {
-            live.lock.withLock {
-                live.key = resumed.first
-                live.sites = resumed.second
-                live.sent = gateway.siteData(device, node)
-            }
+            started(live, device, node, resumed)
+            update(live, device, node)
         }
-        // A change of the directory reaches the app at once: it needs no new connection for a new name.
-        val updates = launch { gateway.changes.collect { update(live, device, node) } }
         try {
             for (frame in incoming) {
                 val message = (frame as? Frame.Text)?.let { parse(it.readText()) } ?: continue
@@ -120,17 +121,17 @@ class ControlSocket(
                         devices.seen(device.id, agentOf(data), node)
                         if (admitted != null) {
                             idle?.cancel()
-                            live.lock.withLock {
-                                live.key = admitted.first
-                                live.sites = admitted.second
-                                live.sent = gateway.siteData(device, node)
-                            }
+                            started(live, device, node, admitted)
                             // An exit that got the key between the admission and now.
                             update(live, device, node)
                         }
                     }
                     "olm/disconnecting" -> devices.tunnel(device.id, null)
                     "olm/wg/relay" -> relay(live.lock.withLock { live.sites }, data, chain)
+                    "olm/wg/server/peer/add" -> addPeer(live, device, data, chain)
+                    // The command line client asks for the peer of one resource before `ssh`.
+                    // A device has all its peers from the start.
+                    "olm/wg/server/peer/init" -> cancel(chain)
                     "olm/ping" -> send("pong", JsonObject(emptyMap()))
                     else -> Unit
                 }
@@ -164,7 +165,7 @@ class ControlSocket(
         data: JsonObject,
         chain: String?,
         node: String?,
-    ): Pair<String, List<Site>>? {
+    ): Pair<String, Connection>? {
         val key = data.text("publicKey")?.takeIf { KEY.matches(it) }
         if (key == null) {
             send("olm/error", reason("INVALID_REQUEST", "The device sent no valid key."))
@@ -186,15 +187,19 @@ class ControlSocket(
             },
         )
         devices.tunnel(device.id, key)
-        return key to connection.sites
+        return key to connection
     }
 
     /**
      * Admits the key of the tunnel that the app of [device] runs, and sends the app the peers that
      * it must have now. The app keeps its tunnel across a new control connection and sends no
      * new start message. Returns the key and the peers, or null if the device runs no tunnel.
+     *
+     * The message with the peers has no DNS servers and no word about the exits, and the server
+     * does not know what changed while the app was away. Thus the app gets its DNS servers again,
+     * and the end of each exit that its roles do not permit.
      */
-    private suspend fun DefaultWebSocketServerSession.resume(device: Device, node: String?): Pair<String, List<Site>>? {
+    private suspend fun DefaultWebSocketServerSession.resume(device: Device, node: String?): Pair<String, Connection>? {
         val key = device.tunnelKey ?: return null
         val connection = runCatchingCancellable { gateway.admit(device, key, node) }.getOrElse { e ->
             logger.error { "could not admit the device '${device.name}' again: ${e.message}" }
@@ -207,8 +212,10 @@ class ControlSocket(
                 put("exitNodes", JsonArray(emptyList()))
             },
         )
+        connection.dns?.let { send(DNS_UPDATE, WIRE.encodeToJsonElement(it).jsonObject) }
+        rolesOf(device)?.let { roles -> gateway.deniedExits(roles).forEach { disableExit(it) } }
         logger.info { "device '${device.name}' (${device.id}) keeps its tunnel" }
-        return key to connection.sites
+        return key to connection
     }
 
     /** The direct path to a peer failed. Each peer has one public endpoint, so the relay is that endpoint. */
@@ -227,6 +234,35 @@ class ControlSocket(
     }
 
     /**
+     * The app asks for a peer that it does not have. It does that for a peer of [resume] that is
+     * new to it, and it tries again until an answer comes.
+     */
+    private suspend fun DefaultWebSocketServerSession.addPeer(
+        live: LiveData,
+        device: Device,
+        data: JsonObject,
+        chain: String?,
+    ) {
+        val wanted = (data["siteId"] as? JsonPrimitive)?.intOrNull
+        val site = live.lock.withLock {
+            val key = live.key ?: return@withLock null
+            live.sites.firstOrNull { it.siteId == wanted }
+                ?: gateway.exitSites(device, key).firstOrNull { it.siteId == wanted }?.also {
+                    live.sites += it
+                    live.exitSites += it.siteId
+                }
+        }
+        if (site == null) return cancel(chain)
+        val peer = WIRE.encodeToJsonElement(site).jsonObject
+        send("olm/wg/peer/add", JsonObject(peer + chain?.let { mapOf("chainId" to JsonPrimitive(it)) }.orEmpty()))
+    }
+
+    /** Ends the tries of the app for a request that gets no peer. */
+    private suspend fun DefaultWebSocketServerSession.cancel(chain: String?) {
+        if (!chain.isNullOrBlank()) send("olm/wg/peer/chain/cancel", buildJsonObject { put("chainId", chain) })
+    }
+
+    /**
      * What the app of a connection has: the key of its tunnel, its peers, and its ranges and names
      * on the peer of the homelab. Each is null or empty until its tunnel starts.
      */
@@ -234,41 +270,112 @@ class ControlSocket(
         var sent: SiteData? = null,
         var key: String? = null,
         var sites: List<Site> = emptyList(),
+        /** The exits that the app showed since the start of the connection, by the id of the exit. */
+        var exits: Set<Int> = emptySet(),
+        /** The peers that are the exit of a node, by the id of the peer. */
+        var exitSites: Set<Int> = emptySet(),
+        var dns: DnsConfig? = null,
         val lock: Mutex = Mutex(),
     )
 
+    /** Keeps what the app has after the start of its [tunnel]: the key, the peers and the DNS servers. */
+    private suspend fun started(live: LiveData, device: Device, node: String?, tunnel: Pair<String, Connection>) {
+        val (key, connection) = tunnel
+        live.lock.withLock {
+            live.key = key
+            live.sites = connection.sites
+            live.sent = gateway.siteData(device, node)
+            live.exits = emptySet()
+            live.exitSites = connection.exits
+            live.dns = connection.dns
+        }
+    }
+
+    private fun rolesOf(device: Device): List<String>? = signIn.users()?.rolesOf(device.id, device.userId)
+
+    /** Ends the use of the exit [id] in the app. An app that does not use this exit does nothing. */
+    private suspend fun DefaultWebSocketServerSession.disableExit(id: Int) =
+        send("olm/wg/gateway/disable", buildJsonObject { put("siteResourceId", id) })
+
     /**
-     * Sends the app the ranges and names that changed since [live], and the exit of each node
-     * that got the key of the device after the start of the tunnel. The removals go first, so a
-     * name with a new address loses the old one before it gets the new one.
+     * Sends the app what changed since [live]: its exits, its ranges and names, and its DNS
+     * servers. The DNS servers go last, because the app reaches them through the new ranges.
      */
     private suspend fun DefaultWebSocketServerSession.update(live: LiveData, device: Device, node: String?) {
         live.lock.withLock {
             val key = live.key ?: return
-            addExits(live, device, key)
-            val before = live.sent ?: return
+            updateExits(live, device)
+            if (gateway.exitsKnown) updateExitPeers(live, device, key)
             // Without the header of a node, the tunnel itself tells the node, after its first packet.
-            val now = gateway.siteData(device, node ?: gateway.cameThrough(key)) ?: return
-            val (removed, added) = now.changeFrom(before)
-            if (!removed.isEmpty) send("olm/wg/peer/data/remove", peerData(removed))
-            if (!added.isEmpty) send("olm/wg/peer/data/add", peerData(added))
-            live.sent = now
-            if (!removed.isEmpty || !added.isEmpty) {
-                val names = "${added.aliases.size} name(s) added, ${removed.aliases.size} removed"
-                logger.info { "device '${device.name}' (${device.id}) updated: $names" }
-            }
+            updateData(live, device, node ?: gateway.cameThrough(key))
+            updateDns(live, device)
         }
     }
 
-    /** Sends the app each exit that it does not have yet. The caller holds the lock of [live]. */
-    private suspend fun DefaultWebSocketServerSession.addExits(live: LiveData, device: Device, key: String) {
-        val known = live.sites.map { it.siteId }.toSet()
-        val added = gateway.exitSites(device, key).filter { it.siteId !in known }
+    /**
+     * Ends the use of each exit that the user can no longer select. An exit of a node that only
+     * does not answer stays selected. The app then sends no traffic around the exit, and it uses
+     * the exit again when its peer returns. The caller holds the lock of [live].
+     */
+    private suspend fun DefaultWebSocketServerSession.updateExits(live: LiveData, device: Device) {
+        val roles = rolesOf(device) ?: return
+        live.exits += gateway.exits(roles).map { it.siteResourceId }
+        val denied = gateway.deniedExits(roles, live.exits)
+        denied.forEach { disableExit(it) }
+        live.exits -= denied
+    }
+
+    /**
+     * Removes the peer of each node exit that is gone, and sends each node exit that the app does
+     * not have yet. The caller holds the lock of [live].
+     */
+    private suspend fun DefaultWebSocketServerSession.updateExitPeers(live: LiveData, device: Device, key: String) {
+        val current = gateway.exitSites(device, key)
+        val gone = live.exitSites - current.map { it.siteId }.toSet()
+        for (site in live.sites.filter { it.siteId in gone }) {
+            send("olm/wg/peer/remove", buildJsonObject { put("siteId", site.siteId) })
+            logger.info { "device '${device.name}' (${device.id}) lost the exit of ${site.name}" }
+        }
+        val known = live.sites.map { it.siteId }.toSet() - gone
+        val added = current.filter { it.siteId !in known }
         for (site in added) {
             send("olm/wg/peer/add", WIRE.encodeToJsonElement(site).jsonObject)
             logger.info { "device '${device.name}' (${device.id}) got the exit of ${site.name}" }
         }
-        live.sites += added
+        live.sites = live.sites.filter { it.siteId !in gone } + added
+        live.exitSites = current.map { it.siteId }.toSet()
+    }
+
+    /**
+     * Sends the app the ranges and names that changed. The removals go first, so a name with a
+     * new address loses the old one before it gets the new one. The caller holds the lock of [live].
+     */
+    private suspend fun DefaultWebSocketServerSession.updateData(live: LiveData, device: Device, node: String?) {
+        val before = live.sent ?: return
+        val now = gateway.siteData(device, node) ?: return
+        val (removed, added) = now.changeFrom(before)
+        if (!removed.isEmpty) send("olm/wg/peer/data/remove", peerData(removed))
+        if (!added.isEmpty) send("olm/wg/peer/data/add", peerData(added))
+        live.sent = now
+        if (!removed.isEmpty || !added.isEmpty) {
+            val names = "${added.aliases.size} name(s) added, ${removed.aliases.size} removed"
+            logger.info { "device '${device.name}' (${device.id}) updated: $names" }
+        }
+    }
+
+    /**
+     * Sends the app its DNS settings after a change. The app cannot forget its servers, so the
+     * end of the servers goes as the end of DNS through the tunnel. The message then leaves the
+     * other settings alone, because the app answers the private names with them. The caller holds
+     * the lock of [live].
+     */
+    private suspend fun DefaultWebSocketServerSession.updateDns(live: LiveData, device: Device) {
+        val now = gateway.dns(device)
+        if (now == live.dns) return
+        val ended = buildJsonObject { put("tunnelDns", false) }
+        send(DNS_UPDATE, now?.let { WIRE.encodeToJsonElement(it).jsonObject } ?: ended)
+        live.dns = now
+        logger.info { "device '${device.name}' (${device.id}) got new DNS settings" }
     }
 
     private fun peerData(data: SiteData): JsonObject = buildJsonObject {
@@ -285,7 +392,7 @@ class ControlSocket(
         send(Frame.Text(message.toString()))
     }
 
-    /** The app and its version from the start message of a tunnel, for example `Olm CLI 1.10.1`. */
+    /** The app and its version from the start message of a tunnel, for example `Olm CLI 1.11.2`. */
     private fun agentOf(data: JsonObject): String? {
         val parts = listOfNotNull(data.text("olmAgent"), data.text("agentVersion") ?: data.text("olmVersion"))
         return parts.joinToString(" ").take(MAX_NAME).ifBlank { null }
@@ -305,6 +412,7 @@ class ControlSocket(
 
     private companion object {
         const val TERMINATE = "olm/terminate"
+        const val DNS_UPDATE = "olm/wg/dns/update"
         const val MAX_MESSAGE = 64 * 1024
         const val MAX_NAME = 80
 
