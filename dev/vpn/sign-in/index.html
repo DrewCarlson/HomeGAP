@@ -1414,6 +1414,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1554,6 +1560,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2408,6 +2495,7 @@
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://vpn.example.net</span>
 </code></pre></div>
 <p>The <code>homegap-sign-in</code> container of the homelab stack serves the sign-in. HomeGAP treats the name as a public service. It gives the name a route on each node, a place in the certificate of the nodes and its DNS records. You add no label.</p>
+<p>With a trusted node that has the sign-in, the nodes pass the name through, and your Traefik ends TLS for it. See <a href="../../operations/trusted-node/#the-sign-in-during-an-outage">Trusted node</a>.</p>
 <!-- FACT-CHECK: whether sign_in.url can have a name outside `domain` and the extra domains. The source shows only names under the domain. -->
 
 <p>The sign-in container reads the <code>sign_in</code> part of the config only when it starts. After each change of that part, or of the client secret, recreate the container:</p>
@@ -2514,7 +2602,7 @@
 </code></pre></div>
 </li>
 <li>
-<p>Add the provider to the config of HomeGAP:</p>
+<p>Add the provider to the HomeGAP config:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">sign_in</span><span class="p">:</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://vpn.example.net</span>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">oidc</span><span class="p">:</span>

@@ -1,0 +1,3168 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Publish homelab services worldwide through your own regional edge nodes.">
+      
+      
+      
+        <link rel="canonical" href="https://drewcarlson.github.io/HomeGAP/latest/operations/trusted-node/">
+      
+      
+      
+        <link rel="prev" href="../alerts/">
+      
+      
+        <link rel="next" href="../trusted-node-host/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../img/brand/favicon.svg">
+      <meta name="generator" content="zensical-0.1.0">
+    
+    
+      
+        <title>Trusted node - HomeGAP</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ab2de0c.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="light-blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="HomeGAP" class="md-header__button md-logo" aria-label="HomeGAP" data-md-component="logo">
+      
+  <img src="../../img/brand/favicon.svg" alt="HomeGAP">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            HomeGAP
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Trusted node
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="none" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="light-blue"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/DrewCarlson/HomeGAP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+  </div>
+  <div class="md-source__repository">
+    DrewCarlson/HomeGAP
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="HomeGAP" class="md-nav__button md-logo" aria-label="HomeGAP" data-md-component="logo">
+      
+  <img src="../../img/brand/favicon.svg" alt="HomeGAP">
+
+    </a>
+    HomeGAP
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/DrewCarlson/HomeGAP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+  </div>
+  <div class="md-source__repository">
+    DrewCarlson/HomeGAP
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../getting-started/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How HomeGAP works
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Requirements
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/bunny-dns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Prepare Bunny DNS
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Prepare the servers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install on the homelab
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/add-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Add a node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/first-service/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Publish a service
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../services/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Services
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Services
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/labels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Label reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/traffic-paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Traffic paths
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/raw-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Raw TCP and UDP
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/private/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Private services
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/extra-domains/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extra domains
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/client-addresses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Client addresses and private-only services
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_8" id="__nav_3_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Examples
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Examples
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/examples/fluxer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fluxer (chat and voice)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../vpn/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  VPN and sign-in
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  VPN and sign-in
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vpn/sign-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sign-in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vpn/access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Users, machines and devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vpn/pangolin-apps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Connect the Pangolin apps
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vpn/exit-nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Exit nodes and tunnel DNS
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../configuration/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Configuration
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Configuration
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secrets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/certificates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Certificates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/dns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DNS routing and health checks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operations
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Operations
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dashboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The dashboard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../node-updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Node updates and rollback
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade the homelab
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-trusted-node-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a trusted node is
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it does
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Requirements
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-a-machine-with-an-invite" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Add a machine with an invite
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add a machine with an invite">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-token-of-the-invite" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The token of the invite
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-check-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The check code
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-name-of-the-join" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The name of the join
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-your-own-machine-over-ssh" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Add your own machine over SSH
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Updates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-certificate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The certificate
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#remove-a-trusted-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Remove a trusted node
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-state-of-a-trusted-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The state of a trusted node
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-sign-in-during-an-outage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The sign-in during an outage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-status-page-during-an-outage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The status page during an outage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checks-from-outside" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checks from outside
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Diagnostics and troubleshooting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../failure-modes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Failure modes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Performance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../speed-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Speed tests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../status-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Status page
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Maps and locations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command line
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  HTTP API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ports and firewall
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Homelab stack
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Files and state
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/mesh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mesh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Development
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Development
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Build from source
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/e2e/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  End-to-end tests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Documentation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/style-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Writing style guide
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/code-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Code style
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-trusted-node-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a trusted node is
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it does
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Requirements
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-a-machine-with-an-invite" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Add a machine with an invite
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add a machine with an invite">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-token-of-the-invite" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The token of the invite
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-check-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The check code
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-name-of-the-join" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The name of the join
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-your-own-machine-over-ssh" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Add your own machine over SSH
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Updates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-certificate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The certificate
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#remove-a-trusted-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Remove a trusted node
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-state-of-a-trusted-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The state of a trusted node
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-sign-in-during-an-outage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The sign-in during an outage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-status-page-during-an-outage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The status page during an outage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checks-from-outside" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checks from outside
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/DrewCarlson/HomeGAP/edit/main/docs/operations/trusted-node.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="trusted-node">Trusted node<a class="headerlink" href="#trusted-node" title="Permanent link">&para;</a></h1>
+<p>This page tells you what a trusted node is, how to add one, and how to keep it current.</p>
+<h2 id="what-a-trusted-node-is">What a trusted node is<a class="headerlink" href="#what-a-trusted-node-is" title="Permanent link">&para;</a></h2>
+<p>A trusted node is a second machine outside your home that HomeGAP trusts more than a node. It has no public name, and it opens no port. It answers in the place of the homelab while the homelab is away.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Homelab</th>
+<th>Trusted node</th>
+<th>Node</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where</td>
+<td>At home</td>
+<td>A VPS, or a machine at a second location</td>
+<td>A VPS</td>
+</tr>
+<tr>
+<td>Public DNS name</td>
+<td>No</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Open ports</td>
+<td>None</td>
+<td>None</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Takes traffic from the internet</td>
+<td>No</td>
+<td>No. Only from the nodes, over the mesh.</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Certificate for a passthrough name</td>
+<td>Yes</td>
+<td>Yes, its own</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Reads the traffic of a passthrough name</td>
+<td>Yes</td>
+<td>Only while the homelab is away</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Count</td>
+<td>1</td>
+<td>0 or 1</td>
+<td>1 or more</td>
+</tr>
+</tbody>
+</table>
+<p>A trusted node is optional. HomeGAP works without one.</p>
+<h2 id="what-it-does">What it does<a class="headerlink" href="#what-it-does" title="Permanent link">&para;</a></h2>
+<p>A node holds no certificate for a passthrough name. Without a trusted node, it closes the connection for such a name while the homelab is away, and the visitor gets a connection error.</p>
+<p>With a trusted node, the visitor gets the "back shortly" page with a valid certificate:</p>
+<ol>
+<li>The maintenance service of the node finds that the homelab does not answer and that the trusted node answers.</li>
+<li>The node sends each passthrough name to the trusted node, over the mesh. The stream stays encrypted, so the node reads nothing.</li>
+<li>The trusted node ends TLS with its own certificate and answers with the page and status 503.</li>
+<li>When the homelab answers again, the node sends the names to the homelab.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>The node reaches</th>
+<th>A passthrough name goes to</th>
+<th>A name that the node terminates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The homelab</td>
+<td>The homelab</td>
+<td>The homelab</td>
+</tr>
+<tr>
+<td>The trusted node, and not the homelab</td>
+<td>The trusted node, which shows the page</td>
+<td>The page of the node</td>
+</tr>
+<tr>
+<td>Neither</td>
+<td>Nowhere. The node closes the connection.</td>
+<td>The page of the node</td>
+</tr>
+</tbody>
+</table>
+<p>Your services are not available during an outage. The trusted node changes what a visitor sees, and it does four more things:</p>
+<ul>
+<li>It tells you that the homelab is away, through your alert channels. See <a href="../alerts/#when-the-homelab-is-away">Alerts</a>.</li>
+<li>It can sign devices in during an outage. See <a href="#the-sign-in-during-an-outage">The sign-in during an outage</a>.</li>
+<li>It serves the status page during an outage. See <a href="#the-status-page-during-an-outage">The status page during an outage</a>.</li>
+<li>It checks your public names from outside. See <a href="#checks-from-outside">Checks from outside</a>.</li>
+</ul>
+<h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Docker with the Compose plugin.</li>
+<li>A Linux kernel with WireGuard (Linux 5.6 or later).</li>
+<li>Outgoing UDP and HTTPS. The machine needs no port forward and no public address.</li>
+<li>A location with a different internet connection and a different power supply than your home.</li>
+<li>A public name for the join on the homelab. See <a href="#the-name-of-the-join">The name of the join</a>.</li>
+</ul>
+<div class="admonition danger">
+<p class="admonition-title">Warning</p>
+<p>The trusted node holds the key of a certificate for your passthrough names. A person with root on the machine, who also controls a node, can read the traffic of those names. Use a machine of a person that you trust.</p>
+</div>
+<h2 id="add-a-machine-with-an-invite">Add a machine with an invite<a class="headerlink" href="#add-a-machine-with-an-invite" title="Permanent link">&para;</a></h2>
+<p>Use an invite for a machine that you cannot reach with SSH, for example the machine of a friend. Your friend runs one command.</p>
+<ol>
+<li>Open the <strong>Nodes</strong> page.</li>
+<li>Type a name for the trusted node, for example <code>guard</code>.</li>
+<li>
+<p>Click <strong>Invite a machine</strong>. HomeGAP adds the node to <code>trusted_nodes</code> in the config and shows one line:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://vpn-join.example.net/&lt;token&gt;/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>sh
+</code></pre></div>
+</li>
+<li>
+<p>Send the line to your friend. It is valid for 24 hours and for one machine.</p>
+</li>
+<li>Wait until your friend runs the line. The script prints a check code of six words. See <a href="../trusted-node-host/">Host a trusted node</a>, the page for your friend.</li>
+<li>Make sure that the <strong>Nodes</strong> page shows <code>a machine asks to join</code>, with the address of the machine and a check code.</li>
+<li>Compare the check code with the code that your friend reads to you.</li>
+<li>Click <strong>Accept</strong>.</li>
+</ol>
+<p>The machine gets nothing before you accept it. After that, it joins the mesh, and HomeGAP orders its certificate. The <strong>Nodes</strong> page then shows <code>answers</code>, and the certificate as <code>installed</code>.</p>
+<p>To refuse the machine, click <strong>Decline</strong>. The invite ends, and a different machine needs a new invite.</p>
+<p>The commands are <code>homegap trusted-node invite guard</code> and <code>homegap trusted-node accept guard</code>. See <a href="../../reference/cli/#trusted-node">Command line</a>.</p>
+<h3 id="the-token-of-the-invite">The token of the invite<a class="headerlink" href="#the-token-of-the-invite" title="Permanent link">&para;</a></h3>
+<p>The token is a part of the address. With it, a machine can download the files of the node and ask to join.</p>
+<ul>
+<li>An address with a token that is wrong, used or older than 24 hours answers 404, for the script and for each file.</li>
+<li>Before the join request, the machine can download the files more than once. A run that failed can start again.</li>
+<li>The token ends when the join request arrives. After that, no other machine can use it.</li>
+<li>The machine that asked can ask again with the same keys, until you accept or decline it.</li>
+</ul>
+<h3 id="the-check-code">The check code<a class="headerlink" href="#the-check-code" title="Permanent link">&para;</a></h3>
+<p>The machine makes its own keys. The script computes the check code from those keys, and the dashboard computes it from the keys that arrived. Equal codes tell you that the request comes from the machine of your friend.</p>
+<h3 id="the-name-of-the-join">The name of the join<a class="headerlink" href="#the-name-of-the-join" title="Permanent link">&para;</a></h3>
+<p>The script, its files and the join request go to the sign-in container of the homelab. The address depends on your front door:</p>
+<table>
+<thead>
+<tr>
+<th>Front door</th>
+<th>The address of the join</th>
+<th>Who can read the join</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A wildcard front door in passthrough mode</td>
+<td><code>https://vpn-join.&lt;domain&gt;</code></td>
+<td>The homelab only. The nodes pass the name through, and your Traefik ends TLS.</td>
+</tr>
+<tr>
+<td>Each other front door</td>
+<td>The address of the sign-in, with <code>/join</code></td>
+<td>A node, because the node ends TLS for the sign-in.</td>
+</tr>
+</tbody>
+</table>
+<p><code>sign_in.join_host</code> sets a different name. For a name of its own, your Traefik needs two things:</p>
+<ul>
+<li>The HTTP provider of the orchestrator, which gives Traefik the route of the join. See <a href="../../getting-started/install/#the-http-provider">Install on the homelab</a>.</li>
+<li>A certificate for the name. A wildcard certificate for the domain covers it.</li>
+</ul>
+<p>If a node can read the join, the invite says so. In that case, the check code is your only proof of the machine.</p>
+<h2 id="add-your-own-machine-over-ssh">Add your own machine over SSH<a class="headerlink" href="#add-your-own-machine-over-ssh" title="Permanent link">&para;</a></h2>
+<p>For a machine that you control, HomeGAP does the join itself.</p>
+<ol>
+<li>
+<p>Add the machine to the config, with its SSH address and its SSH key:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">trusted_nodes</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">guard</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">203.0.113.50</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="nt">ssh_key_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/data/ssh/guard</span>
+</code></pre></div>
+</li>
+<li>
+<p>Wait for the next pass. HomeGAP installs Docker if the machine has none. Then it makes an invite and runs the command of the invite on the machine.</p>
+</li>
+<li>Make sure that the <strong>Nodes</strong> page shows <code>answers</code>.</li>
+</ol>
+<p>The SSH user must be root, or a user with <code>sudo</code> and no password. The folder of the stack is <code>/opt/homegap-trusted</code>. On a machine with systemd, HomeGAP installs the update service.</p>
+<p>HomeGAP reads the check code on the machine over SSH, and it accepts the request with that code. You get no question. If a different machine uses the invite first, that request waits for your answer.</p>
+<p>HomeGAP uses SSH only for this setup. After the join, the homelab reaches the trusted node through the mesh.</p>
+<h2 id="updates">Updates<a class="headerlink" href="#updates" title="Permanent link">&para;</a></h2>
+<p>The stack on the machine has no Docker socket, so it cannot replace its own containers. When the homelab runs a different version, the agent of the trusted node writes the file <code>update/request</code> in the folder of the stack. The script <code>update.sh</code> in that folder does the update:</p>
+<ol>
+<li>It reads the request. It accepts only the images of the stack, each from the repository in the file <code>repositories</code>. It runs no text from the request.</li>
+<li>It starts the stack with the new images and waits for the agent.</li>
+<li>It removes the images of the old version, and no other image.</li>
+<li>If the new stack does not start, it starts the old version again.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>The machine has</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The update service</td>
+<td>systemd watches the request file and runs <code>update.sh</code> one time after each change. No process runs between two updates.</td>
+</tr>
+<tr>
+<td>No update service</td>
+<td>The <strong>Nodes</strong> page shows <code>out of date</code>, and <strong>Needs attention</strong> has an item. The owner of the machine runs <code>update.sh</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>The update service is two systemd units, <code>homegap-trusted-update.path</code> and <code>homegap-trusted-update.service</code>. The install script asks before it adds them. A machine without systemd has no update service.</p>
+<p>A change of the config or of your services needs no update. The agent gets it from the homelab.</p>
+<h2 id="the-certificate">The certificate<a class="headerlink" href="#the-certificate" title="Permanent link">&para;</a></h2>
+<p>HomeGAP orders a certificate for the trusted node with the DNS challenge. The certificate has each passthrough name, and the wildcard of a wildcard front door.</p>
+<ul>
+<li>The trusted node makes the key and a signing request, and the homelab orders with that request. The homelab never has the key.</li>
+<li>HomeGAP orders again when the names change, and when one third of the lifetime remains.</li>
+<li>If the homelab is away for longer than the remaining lifetime, the certificate expires.</li>
+<li>When you remove the trusted node, HomeGAP revokes the certificate.</li>
+</ul>
+<h2 id="remove-a-trusted-node">Remove a trusted node<a class="headerlink" href="#remove-a-trusted-node" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Click <strong>Remove</strong> on the <strong>Nodes</strong> page. HomeGAP removes the node from the config, deletes its keys and revokes its certificate. On the next pass, the nodes remove it from the mesh.</li>
+<li>
+<p>On the machine, run the script in the folder of the stack:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>~/homegap-trusted/remove.sh
+</code></pre></div>
+<p>The script stops the stack. Then it removes the images, the update service and the folder.</p>
+</li>
+</ol>
+<p>On a machine that HomeGAP prepared over SSH, the script is <code>/opt/homegap-trusted/remove.sh</code>.</p>
+<p>The command for step 1 is <code>homegap trusted-node remove guard</code>.</p>
+<h2 id="the-state-of-a-trusted-node">The state of a trusted node<a class="headerlink" href="#the-state-of-a-trusted-node" title="Permanent link">&para;</a></h2>
+<p>The <strong>Nodes</strong> page shows the state. <code>homegap trusted-node list</code> prints the same.</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a machine asks to join</code></td>
+<td>A machine used the invite.</td>
+<td>Compare the check code. Then accept or decline.</td>
+</tr>
+<tr>
+<td><code>answers</code></td>
+<td>The homelab reaches the trusted node through the tunnel.</td>
+<td>Nothing.</td>
+</tr>
+<tr>
+<td><code>no answer</code></td>
+<td>The homelab gets no answer through the tunnel.</td>
+<td>Make sure that the machine runs and has outgoing UDP. Read the log of the <code>homegap-agent</code> service on the machine.</td>
+</tr>
+<tr>
+<td><code>out of date</code></td>
+<td>The stack runs different images than the homelab asks for.</td>
+<td>Wait for the update service, or run <code>update.sh</code> on the machine.</td>
+</tr>
+<tr>
+<td>Certificate <code>order failed</code></td>
+<td>The homelab cannot order the certificate.</td>
+<td>Read the entry in the activity log. HomeGAP tries again after one hour.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-sign-in-during-an-outage">The sign-in during an outage<a class="headerlink" href="#the-sign-in-during-an-outage" title="Permanent link">&para;</a></h2>
+<p>Without a trusted node, each node ends TLS for the name of the sign-in, and it signs devices in during an outage. A person with root on a node can then read the session tokens of the devices that connect through it.</p>
+<p>A trusted node can take both jobs from the nodes. <code>sign_in.stand_in</code> selects who has them:</p>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Who signs devices in during an outage</th>
+<th>The name of the sign-in on a node</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>auto</code> (default)</td>
+<td>The trusted node if it can, and each node if not.</td>
+<td>As <code>trusted</code>, or as <code>edges</code>.</td>
+</tr>
+<tr>
+<td><code>trusted</code></td>
+<td>The trusted node, for the exit of each node.</td>
+<td>The node passes the name through and reads nothing.</td>
+</tr>
+<tr>
+<td><code>edges</code></td>
+<td>Each node, for its own exit.</td>
+<td>The node ends TLS.</td>
+</tr>
+<tr>
+<td><code>none</code></td>
+<td>Nobody. A connected device keeps its tunnel.</td>
+<td>The node passes the name through if it can.</td>
+</tr>
+</tbody>
+</table>
+<p>The trusted node takes the sign-in only when these three conditions are true:</p>
+<ul>
+<li>A trusted node joined, and it serves its certificate.</li>
+<li>A wildcard front door in passthrough mode covers the name of the sign-in.</li>
+<li>Your Traefik reads its routes from the orchestrator. See <a href="../../getting-started/install/#the-http-provider">Install on the homelab</a>.</li>
+</ul>
+<p>With <code>auto</code>, HomeGAP changes nothing until all three are true.</p>
+<p>With <code>trusted</code>, a trusted node that joined signs devices in during an outage also when the second or the third condition is not true. A node then still ends TLS for the sign-in, and it sends the requests to the trusted node while the homelab is away. The activity log and the <strong>Nodes</strong> page name the condition that is not true.</p>
+<p>When the trusted node takes the sign-in, these things change:</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The certificate of the sign-in</td>
+<td>Your Traefik ends TLS for the name, so it needs a certificate for it. A wildcard certificate for the domain covers it. HomeGAP orders the certificate of the nodes one more time, without the name.</td>
+</tr>
+<tr>
+<td>An outage</td>
+<td>The node sends the name of the sign-in to the trusted node. The trusted node signs a device in and gives its WireGuard key to the exit of each node. The device gets the exits only, and it needs a HomeGAP password.</td>
+</tr>
+<tr>
+<td>An outage of the homelab and the trusted node</td>
+<td>Nobody signs a device in. The sign-in does not go back to the nodes, because the nodes then read the tokens again.</td>
+</tr>
+<tr>
+<td>The node of a device</td>
+<td>A node that passes the name through cannot give the sign-in its id. The homelab reads the node from the tunnel of the device. The device gets the public names of that node a moment after it connects.</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>Nodes</strong> page shows who signs devices in during an outage. The activity log has an entry in the <code>sign-in</code> domain after each change, and <code>GET /api/status</code> has the mode in <code>signInMode</code>.</p>
+<p>During an outage, the trusted node keeps the connection of an app that has a tunnel to the homelab. When the homelab answers again, it ends that connection, and the app connects to the homelab. A node that signs devices in does the same.</p>
+<h2 id="the-status-page-during-an-outage">The status page during an outage<a class="headerlink" href="#the-status-page-during-an-outage" title="Permanent link">&para;</a></h2>
+<p>With <code>status_page.enabled</code>, a node shows its "back shortly" page for the status page while the homelab is away. That page gives no information about the outage.</p>
+<p>With a trusted node, the node sends the requests for the status page to the trusted node, over the mesh. The node still ends TLS for them. The page of the trusted node shows:</p>
+<ul>
+<li>The time since which the homelab is away.</li>
+<li>Each node, and whether it answers the trusted node.</li>
+<li>The time of the last message from the homelab.</li>
+</ul>
+<p>The page is plain HTML with no script. It loads again every 30 seconds, and its status is 503 while the homelab is away.</p>
+<h2 id="checks-from-outside">Checks from outside<a class="headerlink" href="#checks-from-outside" title="Permanent link">&para;</a></h2>
+<p>The homelab is behind its own nodes, so it cannot open a public name as a visitor does. The trusted node can. Every 60 seconds, it opens each public name through each node. For each one, it connects to the public address of the node and reads the status of the answer.</p>
+<ul>
+<li>A check fails if the connection fails, if TLS fails, or if the status is 500 or more. A name that asks for a sign-in passes.</li>
+<li>A name that fails is an item under <strong>Needs attention</strong>, and thus an alert. If each name fails through a node, there is one item for that node.</li>
+<li>If the homelab also sees the service fail on that node, the two items have one cause. You get one message, for the service.</li>
+<li>The <strong>Nodes</strong> page shows the number of names that answer, and each name that fails with its error.</li>
+<li>Private names, wildcard names and paused services have no check.</li>
+</ul>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>This version takes one trusted node.</li>
+<li>If all nodes are down, the homelab and the trusted node cannot reach each other.</li>
+<li>If the trusted node and the homelab are away at the same time, a passthrough name gives a connection error.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../alerts/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Alerts">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Alerts
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../trusted-node-host/" class="md-footer__link md-footer__link--next" aria-label="Next: Host a trusted node">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Host a trusted node
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 HomeGAP Maintainers
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/DrewCarlson/HomeGAP" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/DrewCarlson/HomeGAP/pkgs/container/homegap" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M349.9 236.3h-66.1v-59.4h66.1zm0-204.3h-66.1v60.7h66.1zm78.2 144.8H362v59.4h66.1zm-156.3-72.1h-66.1v60.1h66.1zm78.1 0h-66.1v60.1h66.1zm276.8 100c-14.4-9.7-47.6-13.2-73.1-8.4-3.3-24-16.7-44.9-41.1-63.7l-14-9.3-9.3 14c-18.4 27.8-23.4 73.6-3.7 103.8-8.7 4.7-25.8 11.1-48.4 10.7H2.4c-8.7 50.8 5.8 116.8 44 162.1 37.1 43.9 92.7 66.2 165.4 66.2 157.4 0 273.9-72.5 328.4-204.2 21.4.4 67.6.1 91.3-45.2 1.5-2.5 6.6-13.2 8.5-17.1zm-511.1-27.9h-66v59.4h66.1v-59.4zm78.1 0h-66.1v59.4h66.1zm78.1 0h-66.1v59.4h66.1zm-78.1-72.1h-66.1v60.1h66.1z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.edit","content.code.copy","content.tabs.link","navigation.sections","navigation.top","navigation.footer","navigation.indexes","search.highlight","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"default":"latest","provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d31f0ffa.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1452,6 +1452,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1592,6 +1598,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2573,7 +2660,7 @@
 <p class="admonition-title">Warning</p>
 <p>This risk applies to <strong>Only these sources</strong>. If the public IP address of the orchestrator changes to an address outside the list, HomeGAP loses SSH access to the node. This occurs with a residential IP address, a new ISP or a homelab in a new location. Provisioning and health checks for that node then fail until you correct the rule.</p>
 <p>Use a stable address range. Or open SSH to anywhere and disable password login.</p>
-<p>To recover, log in through the web console of your provider. Run <code>ufw allow &lt;ssh port&gt;/tcp</code>. Then update <code>ssh_allow_from</code> in the config, and click <strong>Re-provision</strong> for the node. Provisioning replaces the rules of HomeGAP. It does not remove your rule, so delete that rule with <code>ufw delete allow &lt;ssh port&gt;/tcp</code>.</p>
+<p>To recover, log in through the web console of your provider. Run <code>ufw allow &lt;ssh port&gt;/tcp</code>. Then update <code>ssh_allow_from</code> in the config, and click <strong>Re-provision</strong> for the node. Provisioning replaces the HomeGAP rules. It does not remove your rule, so delete that rule with <code>ufw delete allow &lt;ssh port&gt;/tcp</code>.</p>
 </div>
 <!-- SCREENSHOT: docs/img/add-node/05-firewall.png | the Firewall step with the list of rules -->
 

@@ -1413,6 +1413,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1553,6 +1559,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2402,12 +2489,12 @@
 <p>HomeGAP sends traffic to a service on one of several paths. This page tells you how each path works and when to use it.</p>
 <h2 id="from-a-node-to-the-homelab">From a node to the homelab<a class="headerlink" href="#from-a-node-to-the-homelab" title="Permanent link">&para;</a></h2>
 <p>Every path uses the mesh between a node and the homelab. Each service has one port on the mesh address of the homelab. The node sends the traffic of the service to that port. There, the <code>homegap-mesh</code> container forwards it to the container of the service. See <a href="../../reference/mesh/">The mesh</a>.</p>
-<p>The orchestrator writes all routes of the Traefik of a node, in one routes file. Traefik loads the file again after each change, without a restart.</p>
+<p>The orchestrator writes all Traefik routes of a node, in one routes file. Traefik loads the file again after each change, without a restart.</p>
 <p>The ports of the web services on the mesh address start at <code>node_stack.mesh_port_base</code> (default 40000). Only the nodes can reach them, over the mesh. HomeGAP never publishes these ports.</p>
 <h2 id="front-door-passthrough">Front door, passthrough<a class="headerlink" href="#front-door-passthrough" title="Permanent link">&para;</a></h2>
 <p>This is the default path. The homelab Traefik claims the root domain and <code>*.&lt;domain&gt;</code>.</p>
 <ol>
-<li>On each node, a Traefik TCP router on <code>:443</code> reads the TLS SNI. It matches the root and any single label under the domain.</li>
+<li>On each node, a Traefik TCP router on <code>:443</code> reads the TLS SNI. It matches the root and any name one level below the domain.</li>
 <li>The router forwards the encrypted stream to the port of the front door on the mesh address of the homelab.</li>
 <li>The <code>homegap-mesh</code> container forwards the stream to the homelab Traefik.</li>
 </ol>

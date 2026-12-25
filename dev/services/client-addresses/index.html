@@ -1547,6 +1547,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1687,6 +1693,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2667,7 +2754,7 @@
 
 
 <h1 id="client-addresses-and-private-only-services">Client addresses and private-only services<a class="headerlink" href="#client-addresses-and-private-only-services" title="Permanent link">&para;</a></h1>
-<p>This page tells you how to give the homelab the real address of each viewer. It also tells you how to make a Traefik allowlist that only the devices of the VPN pass.</p>
+<p>This page tells you how to give the homelab the real address of each viewer. It also tells you how to make a Traefik allowlist that only VPN devices pass.</p>
 <h2 id="the-problem">The problem<a class="headerlink" href="#the-problem" title="Permanent link">&para;</a></h2>
 <p>Every connection reaches the homelab from the <code>homegap-mesh</code> container. Thus the homelab Traefik sees one address for all viewers. HomeGAP has three answers:</p>
 <ul>
@@ -2719,7 +2806,7 @@
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="nt">sourceRange</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"172.33.0.0/24"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"192.168.1.0/24"</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <p>Put the middleware on the routers of the private-only services, in labels or in the files of Traefik.</p>
-<p>For the users, the roles and the devices of the VPN, see <a href="../../vpn/">Sign-in and VPN</a> and <a href="../../vpn/access/">Users, machines and devices</a>.</p>
+<p>For the users, the roles and VPN devices, see <a href="../../vpn/">Sign-in and VPN</a> and <a href="../../vpn/access/">Users, machines and devices</a>.</p>
 <h3 id="public-traffic-never-uses-the-private-network">Public traffic never uses the private network<a class="headerlink" href="#public-traffic-never-uses-the-private-network" title="Permanent link">&para;</a></h3>
 <p>The <code>homegap-mesh</code> container is on both networks. To keep public traffic off the private network, HomeGAP sends it to the address of the front door on its other network, unless you set <code>homegap.host</code>.</p>
 <p>HomeGAP gives an error in these cases:</p>

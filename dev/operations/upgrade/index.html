@@ -1267,6 +1267,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1548,6 +1554,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2466,7 +2553,6 @@
 <ol>
 <li>It pulls the new images of the orchestrator, the mesh agent and the sign-in.</li>
 <li>It brings the files of the stack to the new version. See <a href="#the-files-of-the-stack">The files of the stack</a>.</li>
-<li>It makes each data folder that is missing: <code>orchestrator</code>, <code>mesh</code>, <code>identity</code>, <code>sign-in</code> and <code>vpn</code>.</li>
 <li>It recreates the orchestrator. Traffic never goes through the orchestrator, so this does not stop access. The script waits up to 120 seconds for the orchestrator to start.</li>
 <li>It recreates the mesh agent (<code>homegap-mesh-agent</code>). The mesh interface stays up without the agent.</li>
 <li>It recreates the sign-in (<code>homegap-sign-in</code>). A connected device keeps its tunnel and connects to the sign-in again.</li>

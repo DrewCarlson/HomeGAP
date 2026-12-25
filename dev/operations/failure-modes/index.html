@@ -1267,6 +1267,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1407,6 +1413,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2425,7 +2512,11 @@
 <td>It shows a "back shortly" page with status 503. The label <code>homegap.maintenance_page: "false"</code> disables the page for a service.</td>
 </tr>
 <tr>
-<td>A passthrough site</td>
+<td>A passthrough site, with a <a href="../trusted-node/">trusted node</a> that the node reaches</td>
+<td>The node sends the stream to the trusted node, which shows the "back shortly" page with status 503 and a valid certificate. The node still reads nothing.</td>
+</tr>
+<tr>
+<td>A passthrough site, with no trusted node</td>
 <td>It closes the connection immediately. The node has no certificate for the name, so it cannot show a page.</td>
 </tr>
 <tr>
@@ -2434,19 +2525,20 @@
 </tr>
 <tr>
 <td>The status page and the speed test</td>
-<td>The node shows the "back shortly" page.</td>
+<td>The node shows the "back shortly" page. With a <a href="../trusted-node/#the-status-page-during-an-outage">trusted node</a>, the status page comes from the trusted node and says since when the homelab is away.</td>
 </tr>
 </tbody>
 </table>
 <p>When the homelab answers two checks in a row, the node removes the page.</p>
 <p>The sign-in and the VPN change as follows:</p>
 <ul>
-<li>A node answers the sign-in address itself. The Traefik of each node checks the sign-in of the homelab every 5 seconds, and uses the agent of the node when that check fails.</li>
+<li>A node answers the sign-in address itself. The Traefik on each node checks the sign-in of the homelab every 5 seconds, and uses the agent of the node when that check fails.</li>
 <li>A user can sign in at a node with a HomeGAP password. The OpenID Connect provider is not available at a node. With <code>sign_in.passwords: false</code>, no user can sign in during the outage. A machine can.</li>
 <li>A device that signs in at a node gets the exits only. "Exit via <code>&lt;node&gt;</code>" continues to work. Private services of the homelab and "Exit via homelab" do not work.</li>
 <li>A block of a user or a device does not reach a node until the homelab is up again.</li>
 <li>The homelab does not know a device that a node created. After the outage, the user of that device signs in again.</li>
 </ul>
+<p>With a <a href="../trusted-node/#the-sign-in-during-an-outage">trusted node</a> that has the sign-in, the trusted node does this in the place of each node. A node then passes the name of the sign-in through and signs nobody in. A device that signs in at the trusted node gets the exit of each node.</p>
 <p>See <a href="../../vpn/pangolin-apps/">Connect the Pangolin apps</a>.</p>
 <h2 id="the-sign-in">The sign-in<a class="headerlink" href="#the-sign-in" title="Permanent link">&para;</a></h2>
 <table>

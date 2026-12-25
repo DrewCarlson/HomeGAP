@@ -1265,6 +1265,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1405,6 +1411,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -1953,6 +2040,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-trusted-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The trusted node
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-node" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2375,6 +2473,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-trusted-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The trusted node
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-node" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2537,6 +2646,7 @@
 <p>If <code>state.json</code> is damaged and there is no good copy, the orchestrator does not start. An empty state drops each pause and the slot of each node. Restore the file from a backup. Delete it only if you want an empty state.</p>
 </div>
 <p>Include the full folder in your backup. The folders <code>authority/</code> and <code>ssh/</code> and the file <code>state.json</code> have no other copy.</p>
+<p>The data directory also has <code>alerts.json</code>, with mode 0600: the alerts that HomeGAP follows, the end of the mute, the messages that wait for a new try and the last 100 messages. See <a href="../../operations/alerts/">Alerts</a>.</p>
 <h2 id="the-shared-folders-of-the-homelab">The shared folders of the homelab<a class="headerlink" href="#the-shared-folders-of-the-homelab" title="Permanent link">&para;</a></h2>
 <p>Each of these folders has a fixed path in the HomeGAP image. The compose file mounts the folder of the stack there.</p>
 <h3 id="datamesh-at-mesh"><code>data/mesh</code> (at <code>/mesh</code>)<a class="headerlink" href="#datamesh-at-mesh" title="Permanent link">&para;</a></h3>
@@ -2574,6 +2684,16 @@
 <td><code>hg-vpn.key</code>, <code>hg-vpn.conf</code></td>
 <td>The mesh agent</td>
 <td>The WireGuard key and the config of the VPN interface, with mode 0600.</td>
+</tr>
+<tr>
+<td><code>hg-trust.key</code>, <code>hg-trust.conf</code></td>
+<td>The mesh agent</td>
+<td>The WireGuard key and the config of the tunnel to the trusted nodes, with mode 0600.</td>
+</tr>
+<tr>
+<td><code>trusted.json</code></td>
+<td>The mesh agent</td>
+<td>The last answer of each trusted node.</td>
 </tr>
 </tbody>
 </table>
@@ -2692,6 +2812,63 @@
 </tbody>
 </table>
 <p>The image creates the system user <code>homegap</code> (uid 10001), with the home directory <code>/data</code>. The Dockerfile has no <code>USER</code> line, so a container runs as root unless the compose file sets a user. The shipped compose file runs the orchestrator and the sign-in as the owner of the stack folder.</p>
+<h2 id="the-trusted-node">The trusted node<a class="headerlink" href="#the-trusted-node" title="Permanent link">&para;</a></h2>
+<p>The stack is in <code>~/homegap-trusted</code> on a machine that joined with an invite, and in <code>/opt/homegap-trusted</code> on a machine that HomeGAP prepared over SSH. See <a href="../../operations/trusted-node/">Trusted node</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>compose.yml</code></td>
+<td>The compose file of the stack: Traefik and the HomeGAP agent, in one network namespace.</td>
+</tr>
+<tr>
+<td><code>.env</code></td>
+<td>The images of the stack. The install script and <code>update.sh</code> write it.</td>
+</tr>
+<tr>
+<td><code>repositories</code></td>
+<td>The repository of each image. <code>update.sh</code> refuses an image of another repository.</td>
+</tr>
+<tr>
+<td><code>update.sh</code>, <code>remove.sh</code></td>
+<td>The scripts that update and remove the stack.</td>
+</tr>
+<tr>
+<td><code>update/request</code></td>
+<td>The images that the homelab asks for. The agent writes it.</td>
+</tr>
+<tr>
+<td><code>update/status</code></td>
+<td>The image that the agent runs. <code>update.sh</code> waits for it.</td>
+</tr>
+<tr>
+<td><code>state/</code></td>
+<td>The keys of the node, with mode 0600 and root as owner: the two WireGuard keys, the key for signatures and the key of the certificate. Also the last state from the homelab.</td>
+</tr>
+<tr>
+<td><code>state/check-code</code></td>
+<td>The check code of the join.</td>
+</tr>
+<tr>
+<td><code>traefik/traefik.yml</code></td>
+<td>The static config of Traefik.</td>
+</tr>
+<tr>
+<td><code>traefik/dynamic/</code></td>
+<td>The routes of the page and of the sign-in, and the file that tells Traefik where the certificate is. The agent writes them.</td>
+</tr>
+<tr>
+<td><code>traefik/certs/trusted.crt</code>, <code>trusted.key</code></td>
+<td>The certificate that the homelab ordered and its key, with mode 0600 and root as owner.</td>
+</tr>
+</tbody>
+</table>
+<p>On the homelab, the data directory holds the certificate of the trusted node and its request, in <code>acme/trusted-&lt;id&gt;.crt</code>, <code>.csr</code> and <code>.json</code>. It never holds the key.</p>
 <h2 id="the-node">The node<a class="headerlink" href="#the-node" title="Permanent link">&para;</a></h2>
 <p>The stack is in <code>node_stack.install_dir</code> (default <code>/opt/homegap</code>):</p>
 <table>
@@ -2704,7 +2881,7 @@
 <tbody>
 <tr>
 <td><code>compose.yml</code></td>
-<td>The compose file of the node stack: Traefik, the maintenance page, the agent of HomeGAP and, with <code>node_stack.crowdsec</code>, CrowdSec.</td>
+<td>The compose file of the node stack: Traefik, the maintenance page, the HomeGAP agent and, with <code>node_stack.crowdsec</code>, CrowdSec.</td>
 </tr>
 <tr>
 <td><code>.env</code></td>

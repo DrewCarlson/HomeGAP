@@ -1408,6 +1408,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1548,6 +1554,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2416,7 +2503,7 @@
 <p>Save the config file. HomeGAP reads it in the next pass.</p>
 </li>
 </ol>
-<p>A new domain does not change the stack of a node. HomeGAP writes the new routes to the routes file of each node, and the Traefik of the node loads them without a restart.</p>
+<p>A new domain does not change the stack of a node. HomeGAP writes the new routes to the routes file of each node, and the Traefik on the node loads them without a restart.</p>
 <h3 id="check-the-result">Check the result<a class="headerlink" href="#check-the-result" title="Permanent link">&para;</a></h3>
 <ol>
 <li>Open the <strong>DNS</strong> page of the dashboard.</li>
@@ -2439,7 +2526,7 @@
 </code></pre></div>
 <p>HomeGAP refuses a hostname that is outside all the domains of the config file. The label error shows the domains that it knows.</p>
 <h2 id="a-front-door-for-an-extra-domain">A front door for an extra domain<a class="headerlink" href="#a-front-door-for-an-extra-domain" title="Permanent link">&para;</a></h2>
-<p>Each domain can have its own <strong>front door</strong>. The front door of a domain is the public service with the root of that domain in <code>homegap.expose</code>. With <code>homegap.wildcard: "true"</code>, it also takes every name one label under the domain that has no service of its own.</p>
+<p>Each domain can have its own <strong>front door</strong>. The front door of a domain is the public service with the root of that domain in <code>homegap.expose</code>. With <code>homegap.wildcard: "true"</code>, it also takes every name one level below the domain that has no service of its own.</p>
 <p>Each front door is its own container. In this example, one Traefik is the front door of the base domain. A second Traefik is the front door of an extra domain:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">services</span><span class="p">:</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">traefik</span><span class="p">:</span>
@@ -2476,7 +2563,7 @@
 <li>Add the records of the root on the <strong>Zone records</strong> tab of the DNS page, for example an A record for <code>@</code>.</li>
 </ol>
 <p>HomeGAP then writes records only for the subdomains that a service uses. It writes no record at the root and no wildcard record, and it does not change the records that you add there.</p>
-<p>With <code>caa: false</code>, HomeGAP publishes no CAA records for the domain. Without it, the CAA records of HomeGAP at the root let only Let's Encrypt issue certificates for the domain, and only with the DNS challenge. That stops the certificate of a root service that uses a different authority or a different challenge.</p>
+<p>With <code>caa: false</code>, HomeGAP publishes no CAA records for the domain. Without it, the HomeGAP CAA records at the root let only Let's Encrypt issue certificates for the domain, and only with the DNS challenge. That stops the certificate of a root service that uses a different authority or a different challenge.</p>
 <h2 id="what-homegap-does-for-each-extra-domain">What HomeGAP does for each extra domain<a class="headerlink" href="#what-homegap-does-for-each-extra-domain" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

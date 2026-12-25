@@ -1265,6 +1265,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1405,6 +1411,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -1930,6 +2017,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#trusted-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trusted nodes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-interface-of-a-node" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2336,6 +2434,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#trusted-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trusted nodes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-interface-of-a-node" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2486,6 +2595,7 @@
 </tbody>
 </table>
 <p>The <strong>slot</strong> of a node is permanent. HomeGAP keeps the slots in its state, so a node keeps its address when other nodes go or change their order in the config. A new node gets the lowest free slot. A node that waits for its removal keeps its slot until the removal ends. There are 32 slots, thus the maximum is 32 nodes.</p>
+<p>A trusted node is host <code>2 + slot</code>, so the first one is <code>10.77.0.2</code>. See <a href="#trusted-nodes">Trusted nodes</a>.</p>
 <p>The slot also gives the node its exit address in the VPN. See <a href="../../vpn/exit-nodes/">Exits and tunnel DNS</a>.</p>
 <h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
 <p>Each node makes its own key during its first setup, in <code>/etc/wireguard/hg-mesh.key</code>. The private key stays on the node. HomeGAP learns only the public key, from the output of the setup script.</p>
@@ -2493,6 +2603,35 @@
 <h2 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
 <p>The homelab has no public endpoint. It dials each node and sends a keepalive every 25 seconds. Thus the mesh works behind NAT, and no DNS record publishes your home address.</p>
 <p>The nodes connect to each other directly, on their public addresses and <code>mesh.port</code>. Each peer has only the one mesh address of the other member as its permitted address.</p>
+<h2 id="trusted-nodes">Trusted nodes<a class="headerlink" href="#trusted-nodes" title="Permanent link">&para;</a></h2>
+<p>A <a href="../../operations/trusted-node/">trusted node</a> is a member of the mesh with no endpoint. As the homelab does, it dials each node and sends a keepalive. Each node has it as a peer. The homelab does not, because the two cannot reach each other directly.</p>
+<p>The homelab and a trusted node talk through a second WireGuard tunnel, <code>hg-trust</code>, inside the mesh:</p>
+<ol>
+<li>The trusted node sends the packets of the tunnel to the mesh address of a node, on <code>mesh.trust_port</code>.</li>
+<li>A firewall rule of that node forwards them to the same port of the homelab. The rule accepts only the mesh address of the trusted node.</li>
+<li>The homelab sends its answers to the node that the last valid packet came from.</li>
+</ol>
+<p>The node carries packets that it cannot read: WireGuard of the tunnel encrypts them between the homelab and the trusted node.</p>
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>Address in the tunnel (default <code>mesh.trust_subnet</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The homelab</td>
+<td><code>10.78.0.1</code></td>
+</tr>
+<tr>
+<td>The first trusted node</td>
+<td><code>10.78.0.2</code></td>
+</tr>
+</tbody>
+</table>
+<p>The trusted node selects the node that carries the tunnel. The homelab sends the trusted node its state every 15 seconds. If no state arrives for 40 seconds, the trusted node uses the next node that it has a link to. The <strong>Nodes</strong> page shows the node that carries the tunnel.</p>
+<p>Through the tunnel, the homelab sends the trusted node its place on the networks, its certificate and the images of its stack. The trusted node answers with its links, its certificate request and the images that it runs.</p>
 <h2 id="the-interface-of-a-node">The interface of a node<a class="headerlink" href="#the-interface-of-a-node" title="Permanent link">&para;</a></h2>
 <p>On a node, <code>wg-quick</code> manages the interface from <code>/etc/wireguard/hg-mesh.conf</code>. Where systemd runs, the interface starts at boot.</p>
 <p>In each pass, the orchestrator runs the mesh script on each node over SSH. The script installs <code>wireguard-tools</code>, writes the peer list and applies peer changes in place with <code>wg syncconf</code>. The current sessions stay. If a node joins with a new key, a second round in the same pass gives that key to the other members. On a paused node, the orchestrator only reads the state.</p>
@@ -2541,7 +2680,7 @@
 <p>The firewall of the node (<code>ufw</code>) opens <code>mesh.port</code>/udp to each address. WireGuard authenticates each packet, and the address of the homelab can change. <code>ufw</code> opens no port of the node on the mesh interface.</p>
 <p>HomeGAP keeps its own chains before the chains of <code>ufw</code> and of Docker:</p>
 <ul>
-<li><code>HG-RAW</code>, <code>HG-RAW-FWD</code> and <code>HG-RAW-NAT</code> forward the raw ports of your services, and the port of the VPN, to the homelab over the mesh. The homelab sees the mesh address of the node as the source.</li>
+<li><code>HG-RAW</code>, <code>HG-RAW-FWD</code> and <code>HG-RAW-NAT</code> forward the raw ports of your services, and the VPN port, to the homelab over the mesh. The homelab sees the mesh address of the node as the source.</li>
 <li><code>HG-RAW-IN</code> accepts the PROXY protocol ports that the agent of the node serves.</li>
 <li><code>HG-EXIT-IN</code>, <code>HG-EXIT-FWD</code> and <code>HG-EXIT-NAT</code> are the firewall of the exit of the node.</li>
 </ul>
@@ -2563,7 +2702,7 @@
 <tr>
 <td><code>8092</code>/tcp</td>
 <td>The sign-in of the node, for the time that the homelab is down.</td>
-<td>The Docker networks of the node only, where the Traefik of the node is.</td>
+<td>The Docker networks of the node only, where the Traefik on the node is.</td>
 </tr>
 </tbody>
 </table>

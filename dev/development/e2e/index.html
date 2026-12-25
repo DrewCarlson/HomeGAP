@@ -1265,6 +1265,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1405,6 +1411,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2082,6 +2169,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#check-the-trusted-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check the trusted node
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-the-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check the alerts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-verifysh-checks" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2297,6 +2406,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#check-the-trusted-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check the trusted node
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-the-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check the alerts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-verifysh-checks" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2449,6 +2580,37 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>e2e/verify-oidc.sh<span class="w"> </span>eve
 </code></pre></div>
 <p>The harness maps the groups of Authelia to roles (<code>sign_in.oidc.group_roles</code>) and makes users at the first sign-in. <code>ada</code> is in a group that gives <code>Admin</code>, <code>eve</code> in one that gives <code>Member</code>, and <code>mallory</code> in none, so HomeGAP refuses <code>mallory</code>.</p>
+<h2 id="check-the-trusted-node">Check the trusted node<a class="headerlink" href="#check-the-trusted-node" title="Permanent link">&para;</a></h2>
+<p><code>e2e/verify-trusted.sh</code> joins the machine <code>node-guard</code> as a trusted node and checks it. The machine has Docker and no port that anything reaches, and it is not in <code>nodes</code>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>e2e/verify-trusted.sh
+</code></pre></div>
+<p>The script does these checks:</p>
+<ul>
+<li>The invite gives one command at <code>vpn-join.test.example.net</code>, and a wrong token gives 404.</li>
+<li>The machine runs the command and prints a check code. From then on, each file of the invite gives 404.</li>
+<li>The dashboard shows the same check code. The machine has no mesh interface before the accept.</li>
+<li>After the accept, the trusted node answers through the tunnel, with a link to each node. The stack publishes no port.</li>
+<li>A node has the rule that sends the tunnel on, and the homelab sees the tunnel come from the mesh address of a node.</li>
+<li>The homelab orders the certificate with the request of the trusted node. The homelab has no key for it, and the user of the machine cannot read the key.</li>
+<li>The trusted node takes the sign-in from the nodes: the name of the sign-in gives the certificate of the homelab Traefik through each node.</li>
+<li>The script stops the mesh namespace of the homelab. A passthrough name through each node then gives 503 with the certificate of the trusted node, and the trusted node answers the sign-in.</li>
+<li>The script stops the trusted node too. The node then closes the connection.</li>
+<li>The status page through a node comes from the trusted node while the homelab is away, and says so.</li>
+<li>The trusted node reports its checks from outside, and each public name answers through each node.</li>
+<li>The script disables the mesh link of the node that carries the tunnel. The tunnel then goes through the other node.</li>
+</ul>
+<p>The last line is <code>OK: the trusted node</code>. On a machine that joined already, the script skips the join.</p>
+<h2 id="check-the-alerts">Check the alerts<a class="headerlink" href="#check-the-alerts" title="Permanent link">&para;</a></h2>
+<p><code>e2e/verify-alerts.sh</code> checks the alerts. The harness has a stand-in for a webhook service and for a mail server (<code>alert-sink</code>), and the hold is 20 seconds.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>e2e/verify-alerts.sh
+</code></pre></div>
+<ul>
+<li>A test message arrives on both channels, and the API shows only the host of the webhook.</li>
+<li>The script stops the <code>wiki</code> container, and one message arrives after the hold. The script starts the container, and <code>Resolved</code> arrives.</li>
+<li>With a trusted node, the script stops the mesh namespace of the homelab. The trusted node sends one message with the sender <code>guard</code>, and <code>Resolved</code> after the start.</li>
+<li>During a mute, the trusted node sends nothing for an outage.</li>
+</ul>
+<p>The last line is <code>OK: the alerts</code>.</p>
 <h2 id="what-verifysh-checks">What verify.sh checks<a class="headerlink" href="#what-verifysh-checks" title="Permanent link">&para;</a></h2>
 <p><code>e2e/verify.sh</code> does these checks on every node:</p>
 <ul>
@@ -2486,10 +2648,10 @@
 <p>The <code>client</code> service connects to <code>https://signin.test.example.net</code> as a machine. <code>CLIENT_NODE_IP</code> takes the role of DNS: it sends the device to one node. The default is the address of <code>node-as1</code>.</p>
 <ol>
 <li>Create a machine. The command prints its id and its secret.
-    <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>e2e/compose.yml<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>orchestrator<span class="w"> </span>homegap<span class="w"> </span>machine<span class="w"> </span>add<span class="w"> </span>e2e-client
+    <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>e2e/compose.yml<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>orchestrator<span class="w"> </span>homegap<span class="w"> </span>machine<span class="w"> </span>add<span class="w"> </span>e2e-client
 </code></pre></div></li>
 <li>Start the client with the id and the secret. This example sends the device to <code>node-na1</code>.
-    <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nv">OLM_ID</span><span class="o">=</span>&lt;id&gt;<span class="w"> </span><span class="nv">OLM_SECRET</span><span class="o">=</span>&lt;secret&gt;<span class="w"> </span><span class="nv">CLIENT_NODE_IP</span><span class="o">=</span><span class="m">172</span>.30.0.10<span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>e2e/compose.yml<span class="w"> </span>--profile<span class="w"> </span>client<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>client
+    <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nv">OLM_ID</span><span class="o">=</span>&lt;id&gt;<span class="w"> </span><span class="nv">OLM_SECRET</span><span class="o">=</span>&lt;secret&gt;<span class="w"> </span><span class="nv">CLIENT_NODE_IP</span><span class="o">=</span><span class="m">172</span>.30.0.10<span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>e2e/compose.yml<span class="w"> </span>--profile<span class="w"> </span>client<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>client
 </code></pre></div></li>
 </ol>
 <p>The client has its local API on <code>127.0.0.1:9452</code> in the container. Use it to read the state of the client and to select an exit.</p>

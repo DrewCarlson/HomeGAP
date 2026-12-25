@@ -1107,6 +1107,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-pangolin-command-line-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Pangolin command line client
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-a-connected-device-reaches" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1424,6 +1435,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1564,6 +1581,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2341,6 +2439,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-pangolin-command-line-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Pangolin command line client
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-a-connected-device-reaches" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2441,12 +2550,12 @@
 <p><img src="../../img/pangolin/01-pangolin-setup.png" alt="The Add Account dialog of the Pangolin app with Self-hosted or dedicated selected and the address of the server" width="500px"></p>
 </li>
 <li>
-<p>The app shows a code and opens the sign-in page of HomeGAP in the browser.</p>
+<p>The app shows a code and opens the HomeGAP sign-in page in the browser.</p>
 </li>
 <li>Compare the code on the page with the code in the app.</li>
 <li>
 <p>Sign in with the provider, or with the email address and the HomeGAP password.</p>
-<!-- SCREENSHOT: docs/img/pangolin/02-homegap-signin.png | The sign-in page of HomeGAP in the browser, with the device, the code and the password form -->
+<!-- SCREENSHOT: docs/img/pangolin/02-homegap-signin.png | The HomeGAP sign-in page in the browser, with the device, the code and the password form -->
 </li>
 <li>
 <p>The page <strong>Device approved</strong> opens the app again. If it does not, click <strong>Open the app</strong>.</p>
@@ -2460,6 +2569,7 @@
 </li>
 </ol>
 <!-- FACT-CHECK: the download links are from the old page. The source does not show them. -->
+<!-- FACT-CHECK: the labels **Resources** and **Use as Exit Node**, and that each app shows the list. They are from the source of the apps (Android 0.12.0, iOS 0.15.1, macOS 0.16.2, Windows 0.19.2, Linux 0.4.2). The list was not opened in an app against this build. -->
 <!-- FACT-CHECK: the labels of the Android, iOS, Windows and Linux apps for the self-hosted server and for the address field. The source shows only the macOS dialog in docs/img/pangolin/01-pangolin-setup.png. -->
 
 <p>For each page of the sign-in and its messages, see <a href="../sign-in/#what-a-user-sees">What a user sees</a>.</p>
@@ -2503,7 +2613,7 @@
 <p>Start <code>olm</code>. In a container, it needs the <code>NET_ADMIN</code> capability and the device <code>/dev/net/tun</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">services</span><span class="p">:</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">olm</span><span class="p">:</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">docker.io/fosrl/olm:1.10.1</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">docker.io/fosrl/olm:1.11.2</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="nt">restart</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unless-stopped</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">cap_add</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">NET_ADMIN</span><span class="p p-Indicator">]</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">devices</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"/dev/net/tun"</span><span class="p p-Indicator">]</span>
@@ -2526,9 +2636,54 @@
 <li>The organization is <strong>HomeGAP</strong>. HomeGAP has one organization, so there is nothing to select.</li>
 <li>The status is <strong>Connected</strong> when the homelab answers the probe of the app inside the tunnel.</li>
 <li><strong>Exit Node</strong> lists <strong>Exit via <node></strong> for each node and <strong>Exit via homelab</strong>. The config must enable them, and a role of the user must permit them. See <a href="../exit-nodes/">Exits and tunnel DNS</a>.</li>
+<li><strong>Resources</strong> lists the private services that the roles of the user permit, by their hostnames, and the exits. For a private service, the app copies the hostname. For an exit, the app has <strong>Use as Exit Node</strong>. The list has a search field.</li>
+<li>The settings of the app show no setting that the server manages. HomeGAP sends the DNS servers when the tunnel starts.</li>
 <li>If you block or delete the device, or block or remove its user, the app disconnects. It shows "Your access ended. Sign in again."</li>
 <li>After 30 days, the session ends, and the app asks the user to sign in again.</li>
+<li>A sign-in that has no list of users yet answers "The sign-in is not ready". The app keeps its account and shows that the server is away.</li>
 </ul>
+<p>The resource list needs one of these versions, or a later one:</p>
+<table>
+<thead>
+<tr>
+<th>App</th>
+<th>Version</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Android</td>
+<td>0.11.0</td>
+</tr>
+<tr>
+<td>iOS</td>
+<td>0.14.0</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>0.15.0</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td>0.18.0</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td>0.3.0</td>
+</tr>
+</tbody>
+</table>
+<p>During an outage of the homelab, the list shows only the exits that the device can use. The private services return with the homelab.</p>
+<h2 id="the-pangolin-command-line-client">The Pangolin command line client<a class="headerlink" href="#the-pangolin-command-line-client" title="Permanent link">&para;</a></h2>
+<p><code>pangolin</code> is the command line client for a person. It signs in at the same address as the apps.</p>
+<ul>
+<li><code>pangolin list aliases</code> lists the private services that the roles of the user permit.</li>
+<li><code>pangolin ssh</code> and <code>pangolin apply blueprint</code> need parts of a Pangolin server that HomeGAP does not have. They stop with the message of a call that HomeGAP does not know.</li>
+<li><code>ssh</code> with the hostname of a private service works through the tunnel.</li>
+<li><code>pangolin configure</code> finds no AI gateway, because HomeGAP has none.</li>
+</ul>
+<!-- FACT-CHECK: the commands are from the source of the client 0.24.3. They were not run against this build. -->
+
 <h2 id="what-a-connected-device-reaches">What a connected device reaches<a class="headerlink" href="#what-a-connected-device-reaches" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The private services that the roles of its user permit, by their hostnames. Only a connected device resolves and reaches these names. See <a href="../../services/private/">Private services</a>.</li>
@@ -2553,7 +2708,11 @@
 <li>A user needs a HomeGAP user with the same email address, also with an OpenID Connect provider.</li>
 <li>A HomeGAP password has no second factor. A second factor comes from the provider.</li>
 <li>A machine gets no list of exits.</li>
-<li>The harness of HomeGAP runs <code>olm</code> 1.10.1. The calls of the apps come from the source of the Android app 0.8.3.</li>
+<li>A resource shows its hostname only. The apps have no <strong>Open in Browser</strong> and no SSH command for it.</li>
+<li>HomeGAP manages no setting of the apps, and it has no DNS filter and no restart of an app from the server.</li>
+<li>The HomeGAP harness runs <code>olm</code> 1.11.2.</li>
+<li>The calls of the apps come from the source of these versions: Android 0.12.0, iOS 0.15.1, macOS 0.16.2, Windows 0.19.2 and Linux 0.4.2.</li>
+<li>The calls of the command line client come from version 0.24.3.</li>
 </ul>
 <!-- FACT-CHECK: which versions of the Android, iOS and desktop apps connect to this build. PLAN.md says that the Android app was not run against this build and that only its source was read. -->
 

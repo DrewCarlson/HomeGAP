@@ -1267,6 +1267,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1407,6 +1413,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2347,7 +2434,7 @@
 <h1 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h1>
 <p>This page tells you which parts of the traffic path set the throughput, and what HomeGAP does to keep it high.</p>
 <h2 id="the-path-of-a-request">The path of a request<a class="headerlink" href="#the-path-of-a-request" title="Permanent link">&para;</a></h2>
-<p>A web request crosses two TCP connections. The first one is from the viewer to the Traefik of the node. The second one is from that Traefik to the container on the homelab, over the WireGuard mesh. The mesh namespace of the homelab forwards the packets of the second connection. It does not end the connection.</p>
+<p>A web request crosses two TCP connections. The first one is from the viewer to the Traefik on the node. The second one is from that Traefik to the container on the homelab, over the WireGuard mesh. The mesh namespace of the homelab forwards the packets of the second connection. It does not end the connection.</p>
 <p>A raw TCP or UDP port has no second connection. The kernel of the node forwards its packets over the mesh. A port with the PROXY protocol goes through the agent of the node.</p>
 <h2 id="tcp-tuning-on-the-nodes">TCP tuning on the nodes<a class="headerlink" href="#tcp-tuning-on-the-nodes" title="Permanent link">&para;</a></h2>
 <p>With <code>node_stack.tcp_tuning: true</code> (the default), HomeGAP writes <code>/etc/sysctl.d/99-homegap.conf</code> on each node and applies it. The file has these settings:</p>
@@ -2429,7 +2516,7 @@
 <p>Set <code>node_stack.tcp_tuning: false</code>. HomeGAP then removes the file from the node and the settings from the Traefik container. The values of the host stay until the next restart of the node. The change is a stack update, so it goes to one node at a time.</p>
 <h2 id="vpn-traffic">VPN traffic<a class="headerlink" href="#vpn-traffic" title="Permanent link">&para;</a></h2>
 <p>The traffic of a VPN device always goes through a node. The device sends its WireGuard packets to a node on <code>vpn.port</code>, and the node forwards them to the homelab over the mesh. There is no direct path from a device to the homelab. Thus the rate of a device has two limits: the path from the device to the node, and the path from the node to the homelab.</p>
-<p>With "Exit via <code>&lt;node&gt;</code>", the traffic leaves for the internet from that node and does not go to the homelab. See <a href="../../vpn/exit-nodes/">Exits and tunnel DNS</a>.</p>
+<p>With "Exit via <code>&lt;node&gt;</code>", the traffic goes to the internet from that node and does not go to the homelab. See <a href="../../vpn/exit-nodes/">Exits and tunnel DNS</a>.</p>
 <h2 id="measure-the-result">Measure the result<a class="headerlink" href="#measure-the-result" title="Permanent link">&para;</a></h2>
 <p>To measure the throughput through the real path, use the speed tests. The test between the homelab and a node also shows the CPU load of the two machines. Thus you can see if a CPU or the network is the limit. See <a href="../speed-tests/">Speed tests</a>.</p>
 

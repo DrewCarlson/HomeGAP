@@ -1265,6 +1265,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1405,6 +1411,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -1876,6 +1963,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         What a node holds and can do
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-trusted-node-holds-and-can-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a trusted node holds and can do
       </span>
     </span>
   </a>
@@ -2441,6 +2539,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-a-trusted-node-holds-and-can-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a trusted node holds and can do
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#images" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2527,7 +2636,7 @@
 <ul>
 <li>Run it on a minimal host.</li>
 <li>Mount the secrets. Do not put them in the image.</li>
-<li>Keep the dashboard private. Every <code>/api</code> route needs the dashboard token or a sign-in through <code>dashboard.sso</code>, with two exceptions. The terminal WebSocket needs a one-time ticket. The Traefik of the homelab reads <code>/api/traefik/homelab</code> from the front door container. Set your own token with <code>dashboard.auth_token_env</code>. An address that sends more than 20 wrong tokens in one minute gets the answer <code>429</code> until that minute ends. For a request that the front door forwards, the address is the address of the viewer, so one viewer cannot lock a different viewer out. The dashboard loads only its own files, and no other page can show it in a frame.</li>
+<li>Keep the dashboard private. Every <code>/api</code> route needs the dashboard token or a sign-in through <code>dashboard.sso</code>, with two exceptions. The terminal WebSocket needs a one-time ticket. The homelab Traefik reads <code>/api/traefik/homelab</code> from the front door container. Set your own token with <code>dashboard.auth_token_env</code>. An address that sends more than 20 wrong tokens in one minute gets the answer <code>429</code> until that minute ends. For a request that the front door forwards, the address is the address of the viewer, so one viewer cannot lock a different viewer out. The dashboard loads only its own files, and no other page can show it in a frame.</li>
 </ul>
 <div class="admonition danger">
 <p class="admonition-title">Warning</p>
@@ -2676,6 +2785,42 @@
 <p class="admonition-title">Warning</p>
 <p>A node ends TLS for the name of the sign-in. A person with root on a node can read the passwords that users type there. That person can also read the session tokens of the devices that connect through it. With a token, that person can act as its user, with the rights of that user, until you block the user. The password hashes on a node are also open to an offline attack. Use <code>sign_in.oidc</code> with a second factor, and rent nodes only from providers that you trust.</p>
 </div>
+<p>A <a href="../../operations/trusted-node/#the-sign-in-during-an-outage">trusted node</a> can take the sign-in from the nodes. A node then passes the name of the sign-in through and holds no directory, and this warning applies to the trusted node only.</p>
+<h2 id="what-a-trusted-node-holds-and-can-do">What a trusted node holds and can do<a class="headerlink" href="#what-a-trusted-node-holds-and-can-do" title="Permanent link">&para;</a></h2>
+<p>A trusted node is a machine that you select, with no public name and no open port. It is optional. See <a href="../../operations/trusted-node/">Trusted node</a>. It holds:</p>
+<ul>
+<li>The key of its own certificate, for the names that the nodes pass through. The key never leaves the machine.</li>
+<li>Its own mesh key, the key of its tunnel to the homelab, and a key for signatures.</li>
+<li>The public key of the homelab.</li>
+</ul>
+<p>With alert channels in the config, it also holds each channel with its secret: the address of a webhook and the password of the mail server. It needs them to send a message while the homelab is away. The homelab sends them through the tunnel. On the homelab, they are in the description of the mesh in <code>data/mesh</code>, which only the orchestrator and the mesh agent read.</p>
+<p>A trusted node holds no SSH key, no Bunny key and no key that signs for the homelab. It gets its place on the networks only after you accept its join, and it accepts only an answer with the signature of the homelab.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Protection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Its network</td>
+<td>The stack publishes no port, and the firewall of its namespace refuses each connection from the network of the machine. From the mesh, it accepts only the streams for its Traefik, the sign-in and the requests for the status page, from the nodes. From the tunnel, it accepts only the state of the homelab.</td>
+</tr>
+<tr>
+<td>The tunnel</td>
+<td>The homelab and the trusted node cannot reach each other directly, so a node carries their WireGuard tunnel over the mesh. The node cannot read the packets.</td>
+</tr>
+<tr>
+<td>The join</td>
+<td>Behind a wildcard front door in passthrough mode, the nodes pass the name of the join through, so no node reads the invite or the request. Behind each other front door, a node ends TLS for the join, and the check code is your only proof of the machine.</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition danger">
+<p class="admonition-title">Warning</p>
+<p>Without a trusted node, the keys for your passthrough names are only at home. With a trusted node, the trusted node has a valid key for those names too. A person with root on the trusted node, who also controls a node, can read the traffic of those names. Use only a machine of a person that you trust. When the machine leaves your control, remove the trusted node in HomeGAP, which revokes the certificate.</p>
+</div>
 <p>A node cannot read the VPN traffic to the homelab. WireGuard encrypts it from the device to the mesh namespace, and the node only forwards the packets.</p>
 <h2 id="images">Images<a class="headerlink" href="#images" title="Permanent link">&para;</a></h2>
 <p>The default images of Traefik, CrowdSec and the maintenance page have a version tag. A node gets a new version of them only when the default or your config changes. The agent of a node runs the HomeGAP image. Its tag is the value of <code>HOMEGAP_VERSION</code>. Without that variable, the tag is the version of the orchestrator. See <a href="../../operations/node-updates/">Node updates and rollback</a>.</p>
@@ -2686,7 +2831,7 @@
 <p>The nodes send an HSTS header on each name that they terminate. A browser then uses only HTTPS for that name for one year.</p>
 <p><code>node_stack.crowdsec</code> gives abuse mitigation on the edge for terminated traffic only. It cannot examine passthrough streams.</p>
 <h2 id="calls-to-outside-services">Calls to outside services<a class="headerlink" href="#calls-to-outside-services" title="Permanent link">&para;</a></h2>
-<p>The software that HomeGAP runs makes no calls home of its own. On the Traefik of each node, HomeGAP turns off the version check and the usage data.</p>
+<p>The software that HomeGAP runs makes no calls home of its own. HomeGAP turns off the version check and the usage data of Traefik on each node.</p>
 <p>The system needs the calls that remain:</p>
 <ul>
 <li>The orchestrator calls the Bunny API for the DNS records.</li>

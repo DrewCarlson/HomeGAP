@@ -58,6 +58,9 @@
         <loc>https://drewcarlson.github.io/HomeGAP/latest/getting-started/servers/</loc>
       </url>
       <url>
+        <loc>https://drewcarlson.github.io/HomeGAP/latest/operations/alerts/</loc>
+      </url>
+      <url>
         <loc>https://drewcarlson.github.io/HomeGAP/latest/operations/dashboard/</loc>
       </url>
       <url>
@@ -83,6 +86,12 @@
       </url>
       <url>
         <loc>https://drewcarlson.github.io/HomeGAP/latest/operations/troubleshooting/</loc>
+      </url>
+      <url>
+        <loc>https://drewcarlson.github.io/HomeGAP/latest/operations/trusted-node-host/</loc>
+      </url>
+      <url>
+        <loc>https://drewcarlson.github.io/HomeGAP/latest/operations/trusted-node/</loc>
       </url>
       <url>
         <loc>https://drewcarlson.github.io/HomeGAP/latest/operations/upgrade/</loc>

@@ -1425,6 +1425,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1565,6 +1571,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2478,7 +2565,7 @@
 <td><code>homegap.access</code></td>
 <td><code>public</code>, <code>private</code></td>
 <td><code>public</code></td>
-<td>With <code>private</code>, only the devices of the VPN can reach the service. See <a href="../private/">Private services</a>.</td>
+<td>With <code>private</code>, only VPN devices can reach the service. See <a href="../private/">Private services</a>.</td>
 </tr>
 <tr>
 <td><code>homegap.healthcheck</code></td>
@@ -2495,7 +2582,7 @@
 <li>The node always terminates plain <code>http</code>. If you set <code>homegap.tls: passthrough</code> on an <code>http</code> service, you get the warning <code>plain-http services cannot be passed through; the node terminates TLS (tls=terminate)</code>.</li>
 <li>On raw services, <code>homegap.tls</code> has no effect. HomeGAP gives a warning.</li>
 <li>An unknown node id in <code>homegap.regions</code> gives the warning "regions reference unknown node(s): ...".</li>
-<li>If the front door has <code>homegap.tls: terminate</code> and <code>homegap.wildcard</code>, HomeGAP refuses <code>homegap.tls: passthrough</code> on another hostname one label under the domain. See <a href="../../configuration/certificates/">Certificates</a>.</li>
+<li>If the front door has <code>homegap.tls: terminate</code> and <code>homegap.wildcard</code>, HomeGAP refuses <code>homegap.tls: passthrough</code> on another hostname one level below the domain. See <a href="../../configuration/certificates/">Certificates</a>.</li>
 <li>Each other value of <code>homegap.healthcheck</code> gives the error <code>homegap.healthcheck must be an HTTP path starting with '/' or 'tcp'</code>. With <code>tcp</code> or without the label, the path of the health request is <code>/</code>.</li>
 </ul>
 <h2 id="extension-labels">Extension labels<a class="headerlink" href="#extension-labels" title="Permanent link">&para;</a></h2>

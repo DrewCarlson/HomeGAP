@@ -1265,6 +1265,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1405,6 +1411,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2400,7 +2487,7 @@
 <tr>
 <td>8090/tcp</td>
 <td>The <code>homegap-maintenance</code> container</td>
-<td>The maintenance page. The container publishes no port, so only the Traefik of the node reaches it.</td>
+<td>The maintenance page. The container publishes no port, so only the Traefik on the node reaches it.</td>
 </tr>
 <tr>
 <td><code>127.0.0.1:8082</code></td>
@@ -2409,6 +2496,8 @@
 </tr>
 </tbody>
 </table>
+<p>| <code>mesh.trust_port</code>/udp (51822) | The mesh address of the node, with a trusted node | The node sends the tunnel of the trusted node on to the homelab. The rule accepts only the mesh address of the trusted node. |</p>
+<p>A trusted node has three ports on its mesh address, and only the nodes reach them. On 443/tcp, its Traefik ends TLS for the names that the nodes pass through. On 8095/tcp, its agent signs devices in for a node that ends TLS for the sign-in. On 8096/tcp, its agent serves the status page. The trusted node publishes no port to the internet.</p>
 <p><code>ufw</code> opens no port on the mesh interface.</p>
 <h2 id="node-reserved-ports">Node: reserved ports<a class="headerlink" href="#node-reserved-ports" title="Permanent link">&para;</a></h2>
 <p>A public raw service cannot use these ports on a node:</p>
@@ -2459,7 +2548,7 @@
 <tr>
 <td><code>vpn.port</code>/udp (default 51830)</td>
 <td>The mesh address of the homelab</td>
-<td>The WireGuard peer of the VPN. It accepts packets only from the mesh.</td>
+<td>The VPN WireGuard peer. It accepts packets only from the mesh.</td>
 </tr>
 <tr>
 <td><code>vpn.port + 1</code>/udp</td>

@@ -1267,6 +1267,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1407,6 +1413,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2492,7 +2579,7 @@
 <h2 id="the-two-tests">The two tests<a class="headerlink" href="#the-two-tests" title="Permanent link">&para;</a></h2>
 <p>The <strong>Speed test</strong> page has two tests. Each test measures ping, jitter, download and upload.</p>
 <h3 id="homelab-to-node">Homelab to node<a class="headerlink" href="#homelab-to-node" title="Permanent link">&para;</a></h3>
-<p>The orchestrator runs <code>curl</code> on the node over SSH. <code>curl</code> connects to port 443 of the node, with the speed test name of the node. Thus the traffic takes the production path: the Traefik of the node, the mesh, the Traefik of the homelab and the speed test origin.</p>
+<p>The orchestrator runs <code>curl</code> on the node over SSH. <code>curl</code> connects to port 443 of the node, with the speed test name of the node. Thus the traffic takes the production path: the Traefik on the node, the mesh, the homelab Traefik and the speed test origin.</p>
 <p>The test uses <code>speedtest.streams</code> parallel streams, and the rates are the sum. One stream shows what a single connection gets over the distance. Several streams show the capacity of the mesh link. In the results, "Up" is the direction from the homelab to the node. This is the direction of a download by a viewer.</p>
 <p>The result also shows how busy the CPU of the node and of the homelab was in each phase, in percent of all cores. "kernel" is the part in the network stack and WireGuard. "steal" is the time that the host of the server gave to other machines. "busiest core" is the core with the most load.</p>
 <ul>

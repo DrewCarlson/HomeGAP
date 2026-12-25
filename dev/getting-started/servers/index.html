@@ -1347,6 +1347,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1487,6 +1493,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2286,7 +2373,7 @@
 <p>HomeGAP opens three more groups of ports with its own rules, which come before the rules of <code>ufw</code>:</p>
 <ul>
 <li>The public ports of raw TCP and UDP services, as their labels set them.</li>
-<li><code>vpn.port</code>/udp (default 51830), for the devices of the VPN.</li>
+<li><code>vpn.port</code>/udp (default 51830), for VPN devices.</li>
 <li><code>vpn.exit_port</code>/udp (default 51840), on a node that is an exit.</li>
 </ul>
 <p>A firewall at the provider level (for example a security group) is outside the control of HomeGAP. It must also open the same ports. For the full list, see <a href="../../reference/ports/">Ports</a>.</p>

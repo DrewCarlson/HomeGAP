@@ -1408,6 +1408,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1548,6 +1554,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2404,7 +2491,7 @@
 <p>For the format of the port list and its rules, see <a href="../labels/#port-lists">Port lists</a>.</p>
 <p><code>homegap.wildcard</code> is an error on a raw service. <code>homegap.tls</code> has no effect. To limit the nodes that serve the service, use <code>homegap.regions</code>.</p>
 <h2 id="how-a-raw-port-works">How a raw port works<a class="headerlink" href="#how-a-raw-port-works" title="Permanent link">&para;</a></h2>
-<p>The kernel of the node forwards a raw port. The Traefik of the node has no part in it.</p>
+<p>The kernel of the node forwards a raw port. The Traefik on the node has no part in it.</p>
 <ol>
 <li>A packet arrives at the public port of the node.</li>
 <li>A rule in the chain <code>HG-RAW</code> of the node changes its destination to the same port on the mesh address of the homelab.</li>
@@ -2465,7 +2552,7 @@
 </ol>
 <p>The agent opens a new port and closes a removed port without a restart. Open connections continue. There is no PROXY protocol for UDP. See <a href="../client-addresses/">Client addresses and private-only services</a>.</p>
 <h2 id="private-raw-services">Private raw services<a class="headerlink" href="#private-raw-services" title="Permanent link">&para;</a></h2>
-<p>With <code>homegap.access: private</code>, a raw service gets no public port and no DNS record. Only the devices of the VPN can reach it, on the ports of the container. A <code>public:</code> part has no effect there. See <a href="../private/">Private services</a>.</p>
+<p>With <code>homegap.access: private</code>, a raw service gets no public port and no DNS record. Only VPN devices can reach it, on the ports of the container. A <code>public:</code> part has no effect there. See <a href="../private/">Private services</a>.</p>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <p>A public game server on UDP port 27015, only on <code>eu1</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">game</span><span class="p">:</span>

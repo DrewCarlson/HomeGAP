@@ -1309,6 +1309,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#trusted_nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        trusted_nodes[]
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dashboard" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1360,6 +1371,34 @@
       </span>
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        alerts
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="alerts">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#alertschannels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        alerts.channels[]
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1480,6 +1519,12 @@
   
     
     
+      
+        
+      
+        
+      
+        
       
         
       
@@ -1641,6 +1686,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2484,6 +2610,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#trusted_nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        trusted_nodes[]
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dashboard" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2535,6 +2672,34 @@
       </span>
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        alerts
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="alerts">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#alertschannels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        alerts.channels[]
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2645,7 +2810,7 @@
 <td><code>sign_in</code></td>
 <td>object</td>
 <td>See below.</td>
-<td>The sign-in of HomeGAP for the apps.</td>
+<td>The sign-in for the VPN apps.</td>
 </tr>
 <tr>
 <td><code>vpn</code></td>
@@ -2657,13 +2822,19 @@
 <td><code>agent</code></td>
 <td>object</td>
 <td>See below.</td>
-<td>The agent of HomeGAP on each node.</td>
+<td>The HomeGAP agent on each node.</td>
 </tr>
 <tr>
 <td><code>nodes</code></td>
 <td>list</td>
 <td><code>[]</code></td>
 <td>The nodes.</td>
+</tr>
+<tr>
+<td><code>trusted_nodes</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>The trusted nodes: machines with no public name that answer in the place of the homelab while it is away. This version takes one.</td>
 </tr>
 <tr>
 <td><code>dashboard</code></td>
@@ -2694,6 +2865,12 @@
 <td>object</td>
 <td>See below.</td>
 <td>The map tiles.</td>
+</tr>
+<tr>
+<td><code>alerts</code></td>
+<td>object</td>
+<td>See below.</td>
+<td>The messages that tell you when something needs attention.</td>
 </tr>
 </tbody>
 </table>
@@ -2967,6 +3144,18 @@
 <td><code>51821</code></td>
 <td>The UDP port of the mesh on each node. The firewall of the node opens it.</td>
 </tr>
+<tr>
+<td><code>trust_subnet</code></td>
+<td>string</td>
+<td><code>10.78.0.0/24</code></td>
+<td>The subnet of the tunnel between the homelab and a trusted node. It must not overlap <code>subnet</code> or <code>100.64.0.0/10</code>.</td>
+</tr>
+<tr>
+<td><code>trust_port</code></td>
+<td>integer</td>
+<td><code>51822</code></td>
+<td>The UDP port of that tunnel, on the mesh addresses. No machine opens it to the internet.</td>
+</tr>
 </tbody>
 </table>
 <p>See <a href="../../reference/mesh/">The mesh</a>.</p>
@@ -2992,6 +3181,18 @@
 <td>boolean</td>
 <td><code>true</code></td>
 <td>Lets a user sign in with a HomeGAP password. With <code>false</code>, HomeGAP accepts only the provider of <code>oidc</code>.</td>
+</tr>
+<tr>
+<td><code>stand_in</code></td>
+<td>string</td>
+<td><code>auto</code></td>
+<td>Who signs devices in while the homelab is away, and who ends TLS for the name of the sign-in: <code>auto</code>, <code>trusted</code>, <code>edges</code> or <code>none</code>. See <a href="../../operations/trusted-node/#the-sign-in-during-an-outage">Trusted node</a>.</td>
+</tr>
+<tr>
+<td><code>join_host</code></td>
+<td>string</td>
+<td>None.</td>
+<td>The name that a trusted node joins at. The default is <code>vpn-join.&lt;domain&gt;</code> behind a wildcard front door in passthrough mode, and the name of the sign-in in each other case. See <a href="../../operations/trusted-node/#the-name-of-the-join">Trusted node</a>.</td>
 </tr>
 <tr>
 <td><code>oidc.issuer</code></td>
@@ -3309,6 +3510,50 @@
 </tr>
 </tbody>
 </table>
+<h2 id="trusted_nodes">trusted_nodes[]<a class="headerlink" href="#trusted_nodes" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>string</td>
+<td>None. Necessary.</td>
+<td>The id of the trusted node. It must be different from each node id.</td>
+</tr>
+<tr>
+<td><code>host</code></td>
+<td>string</td>
+<td>None.</td>
+<td>The SSH address of the machine. With it, HomeGAP prepares the machine over SSH. Without it, the machine joins with an invite.</td>
+</tr>
+<tr>
+<td><code>ssh_user</code></td>
+<td>string</td>
+<td><code>root</code></td>
+<td>The user of the SSH login. A user that is not root needs <code>sudo</code> with no password.</td>
+</tr>
+<tr>
+<td><code>ssh_port</code></td>
+<td>integer</td>
+<td><code>22</code></td>
+<td>The port of the SSH server.</td>
+</tr>
+<tr>
+<td><code>ssh_key_file</code></td>
+<td>string</td>
+<td>None. Necessary with <code>host</code>.</td>
+<td>The file with the SSH key.</td>
+</tr>
+</tbody>
+</table>
+<p>See <a href="../../operations/trusted-node/">Trusted node</a>.</p>
 <h2 id="dashboard">dashboard<a class="headerlink" href="#dashboard" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3360,7 +3605,7 @@
 <td><code>access</code></td>
 <td>string</td>
 <td><code>private</code></td>
-<td>Who reaches <code>hostname</code>: <code>private</code> (devices of the VPN only) or <code>public</code>.</td>
+<td>Who reaches <code>hostname</code>: <code>private</code> (VPN devices only) or <code>public</code>.</td>
 </tr>
 <tr>
 <td><code>sso.middleware</code></td>
@@ -3452,7 +3697,7 @@
 <td><code>vpn_access</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
-<td>With <code>true</code>, a device of the VPN opens the test page with no link from the dashboard. The front door needs <code>homegap.private_network</code>.</td>
+<td>With <code>true</code>, a VPN device opens the test page with no link from the dashboard. The front door needs <code>homegap.private_network</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -3510,7 +3755,7 @@
 <td><code>ssh.enabled</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
-<td>Publishes the SSH server of the homelab host as a private service, for devices of the VPN only. See <a href="../../services/private/">Private services</a>.</td>
+<td>Publishes the SSH server of the homelab host as a private service, for VPN devices only. See <a href="../../services/private/">Private services</a>.</td>
 </tr>
 <tr>
 <td><code>ssh.hostname</code></td>
@@ -3551,6 +3796,147 @@
 </tr>
 </tbody>
 </table>
+<h2 id="alerts">alerts<a class="headerlink" href="#alerts" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hold</code></td>
+<td>string</td>
+<td><code>2m</code></td>
+<td>An item sends a message only after it stayed open for this long.</td>
+</tr>
+<tr>
+<td><code>repeat</code></td>
+<td>string</td>
+<td>None.</td>
+<td>With a time, for example <code>6h</code>, an item that is still open sends again after it.</td>
+</tr>
+<tr>
+<td><code>channels</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>The channels. With an empty list, HomeGAP sends nothing.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="alertschannels">alerts.channels[]<a class="headerlink" href="#alertschannels" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>None. Necessary.</td>
+<td>The name of the channel in the log and in the commands.</td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td>string</td>
+<td>None. Necessary.</td>
+<td><code>webhook</code> or <code>smtp</code>.</td>
+</tr>
+<tr>
+<td><code>url</code>, <code>url_env</code>, <code>url_file</code></td>
+<td>string</td>
+<td>None.</td>
+<td>The address of a webhook, or where HomeGAP reads it. A webhook needs one of them.</td>
+</tr>
+<tr>
+<td><code>format</code></td>
+<td>string</td>
+<td><code>homegap</code></td>
+<td>The body of a webhook: <code>homegap</code>, <code>ntfy</code>, <code>discord</code>, <code>slack</code> or <code>gotify</code>.</td>
+</tr>
+<tr>
+<td><code>headers</code></td>
+<td>map</td>
+<td><code>{}</code></td>
+<td>More headers of a webhook request.</td>
+</tr>
+<tr>
+<td><code>headers_env</code></td>
+<td>map</td>
+<td><code>{}</code></td>
+<td>Headers with a value from an environment variable.</td>
+</tr>
+<tr>
+<td><code>host</code></td>
+<td>string</td>
+<td>None. Necessary for <code>smtp</code>.</td>
+<td>The mail server.</td>
+</tr>
+<tr>
+<td><code>port</code></td>
+<td>integer</td>
+<td><code>587</code></td>
+<td>The port of the mail server.</td>
+</tr>
+<tr>
+<td><code>security</code></td>
+<td>string</td>
+<td><code>starttls</code></td>
+<td><code>starttls</code>, <code>tls</code> or <code>none</code>.</td>
+</tr>
+<tr>
+<td><code>username</code></td>
+<td>string</td>
+<td>None.</td>
+<td>The login of the mail server.</td>
+</tr>
+<tr>
+<td><code>password_env</code>, <code>password_file</code></td>
+<td>string</td>
+<td>None.</td>
+<td>The password of the mail server. <code>username</code> needs one of them.</td>
+</tr>
+<tr>
+<td><code>from</code></td>
+<td>string</td>
+<td>None. Necessary for <code>smtp</code>.</td>
+<td>The sender of the mail.</td>
+</tr>
+<tr>
+<td><code>to</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>The receivers of the mail. <code>smtp</code> needs one or more.</td>
+</tr>
+<tr>
+<td><code>min_severity</code></td>
+<td>string</td>
+<td><code>warning</code></td>
+<td>The lowest severity that the channel gets: <code>warning</code> or <code>critical</code>.</td>
+</tr>
+<tr>
+<td><code>send_resolved</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Sends a message when an alert ends.</td>
+</tr>
+<tr>
+<td><code>only</code>, <code>except</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>The kinds of alerts that the channel gets, and the kinds that it does not get.</td>
+</tr>
+</tbody>
+</table>
+<p>See <a href="../../operations/alerts/">Alerts</a>.</p>
 <h2 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3609,7 +3995,7 @@
 <tr>
 <td><code>HOMEGAP_VPN_DIR</code></td>
 <td><code>/vpn</code></td>
-<td>The directory that the sign-in and the mesh agent share for the devices of the VPN.</td>
+<td>The directory that the sign-in and the mesh agent share for VPN devices.</td>
 </tr>
 <tr>
 <td><code>HOMEGAP_DEBUG</code></td>

@@ -1265,6 +1265,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1405,6 +1411,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2190,7 +2277,7 @@
 <dt><strong>Named service</strong></dt>
 <dd>A service under <code>homegap.services.&lt;name&gt;.</code> on a container that can also have other services. Its key is <code>&lt;host slug&gt;--&lt;name&gt;</code>. See <a href="../../services/labels/">Labels</a>.</dd>
 <dt><strong>Node</strong></dt>
-<dd>A VPS that runs Traefik, the maintenance page and the agent of HomeGAP. Node ids are like <code>na1</code>, <code>eu1</code> and <code>as1</code>. See <a href="../../getting-started/servers/">Prepare the servers</a>.</dd>
+<dd>A VPS that runs Traefik, the maintenance page and the HomeGAP agent. Node ids are like <code>na1</code>, <code>eu1</code> and <code>as1</code>. See <a href="../../getting-started/servers/">Prepare the servers</a>.</dd>
 <dt><strong>Olm</strong></dt>
 <dd>The command line client of the Pangolin apps. A machine connects with it.</dd>
 <dt><strong>Orchestrator</strong></dt>
@@ -2217,6 +2304,8 @@
 <dd>The permanent number of a node. It gives the mesh address of the node. See <a href="../../operations/nodes/">Manage nodes</a>.</dd>
 <dt><strong>Terminate</strong></dt>
 <dd>The TLS mode where the node ends TLS, with the certificate that HomeGAP orders for the nodes. See <a href="../../services/traffic-paths/">Traffic paths</a>.</dd>
+<dt><strong>Trusted node</strong></dt>
+<dd>A machine outside your home with no public name and no open port. It holds its own certificate for the names that the nodes pass through, and it shows the maintenance page for them while the homelab is away. See <a href="../../operations/trusted-node/">Trusted node</a>.</dd>
 <dt><strong>Tunnel DNS</strong></dt>
 <dd>The DNS servers of <code>vpn.tunnel_dns</code>. An app with "DNS over tunnel" sends its lookups to them through the VPN. See <a href="../../vpn/exit-nodes/">Exit nodes and tunnel DNS</a>.</dd>
 <dt><strong>User</strong></dt>

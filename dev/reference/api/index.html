@@ -1265,6 +1265,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1405,6 +1411,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -1821,6 +1908,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Nodes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Alerts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trusted-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trusted nodes
       </span>
     </span>
   </a>
@@ -2418,6 +2527,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Alerts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trusted-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trusted nodes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#terminal" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2533,7 +2664,7 @@
 <h1 id="http-api">HTTP API<a class="headerlink" href="#http-api" title="Permanent link">&para;</a></h1>
 <p>The dashboard uses an HTTP API on the orchestrator. You can use the same API from scripts. This page lists every route.</p>
 <h2 id="basics">Basics<a class="headerlink" href="#basics" title="Permanent link">&para;</a></h2>
-<p>The base URL is <code>http://&lt;dashboard.bind&gt;</code>. Every <code>/api/*</code> route needs the header <code>Authorization: Bearer &lt;token&gt;</code>, with two exceptions. <code>/api/terminal/ws</code> uses a ticket. The Traefik of the homelab can read <code>GET /api/traefik/homelab</code> from the front door container without a token. The token comes from <code>dashboard.auth_token_env</code> or <code>dashboard.auth_token_file</code>. Without them, HomeGAP creates a token. See <a href="../../operations/dashboard/">The dashboard</a>.</p>
+<p>The base URL is <code>http://&lt;dashboard.bind&gt;</code>. Every <code>/api/*</code> route needs the header <code>Authorization: Bearer &lt;token&gt;</code>, with two exceptions. <code>/api/terminal/ws</code> uses a ticket. The homelab Traefik can read <code>GET /api/traefik/homelab</code> from the front door container without a token. The token comes from <code>dashboard.auth_token_env</code> or <code>dashboard.auth_token_file</code>. Without them, HomeGAP creates a token. See <a href="../../operations/dashboard/">The dashboard</a>.</p>
 <p>With <code>dashboard.sso</code>, a request that the front door forwards for the name of the dashboard needs no token. The headers of the sign-in service give the user and the groups. A user in a read-only group can send only <code>GET</code> requests.</p>
 <p>An action returns <code>{"ok": true, "message": "..."}</code>. If you can undo the action, the answer also has an <code>undo</code> id for <code>POST /api/undo/{id}</code>. An error returns <code>{"ok": false, "message": "..."}</code>, with one of these HTTP status codes:</p>
 <table>
@@ -2777,6 +2908,63 @@
 </tr>
 </tbody>
 </table>
+<h2 id="alerts">Alerts<a class="headerlink" href="#alerts" title="Permanent link">&para;</a></h2>
+<p>See <a href="../../operations/alerts/">Alerts</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/alerts</code></td>
+<td>Returns the channels with their last result, the open alerts, the end of the mute and the last 100 messages. A channel has the host that it sends to, and no address or secret.</td>
+</tr>
+<tr>
+<td><code>POST /api/alerts/test?channel=</code></td>
+<td>Sends a test message to the channel, or to each channel without <code>channel</code>. Returns <code>[{channel, ok, error}]</code>.</td>
+</tr>
+<tr>
+<td><code>POST /api/alerts/mute</code></td>
+<td>Mutes the alerts. Body: <code>{"minutes": 30}</code>. With 0, the mute ends. The maximum is 1440.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="trusted-nodes">Trusted nodes<a class="headerlink" href="#trusted-nodes" title="Permanent link">&para;</a></h2>
+<p>See <a href="../../operations/trusted-node/">Trusted node</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/trusted</code></td>
+<td>Returns each trusted node with its state: <code>new</code>, <code>invited</code>, <code>asked</code>, <code>declined</code> or <code>joined</code>. While a machine waits for your answer, the node has <code>request</code>: the address of the machine and its check code.</td>
+</tr>
+<tr>
+<td><code>POST /api/trusted/{id}/invite</code></td>
+<td>Makes an invite, which ends an older one. A node that the config does not have goes into <code>trusted_nodes</code> first. The answer has <code>command</code>, the one line for the machine, <code>expiresAt</code> and <code>note</code>, which says who can read the join. HomeGAP does not keep the token of the command.</td>
+</tr>
+<tr>
+<td><code>POST /api/trusted/{id}/accept</code></td>
+<td>Accepts the machine that asks to join.</td>
+</tr>
+<tr>
+<td><code>POST /api/trusted/{id}/decline</code></td>
+<td>Refuses the machine that asks to join. Its invite ends.</td>
+</tr>
+<tr>
+<td><code>DELETE /api/trusted/{id}</code></td>
+<td>Removes the node from the config, forgets its keys and revokes its certificate.</td>
+</tr>
+</tbody>
+</table>
+<p>The status (<code>GET /api/status</code>) has the same list in <code>trustedNodes</code>.</p>
 <h2 id="terminal">Terminal<a class="headerlink" href="#terminal" title="Permanent link">&para;</a></h2>
 <p>When <code>dashboard.terminal</code> is off, the routes that start a shell or give a ticket answer with an error. <code>GET /api/terminal</code> then returns <code>enabled: false</code>.</p>
 <table>

@@ -1267,6 +1267,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1407,6 +1413,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2205,10 +2292,10 @@
 <h2 id="what-the-orchestrator-does-after-you-start-it">What the orchestrator does after you start it<a class="headerlink" href="#what-the-orchestrator-does-after-you-start-it" title="Permanent link">&para;</a></h2>
 <p>You do the steps above one time. After that, the orchestrator does this work by itself:</p>
 <ul>
-<li>It provisions each node: Docker, <code>ufw</code>, Traefik, the maintenance page and the agent of HomeGAP.</li>
+<li>It provisions each node: Docker, <code>ufw</code>, Traefik, the maintenance page and the HomeGAP agent.</li>
 <li>It keeps the private mesh between the homelab and each node.</li>
 <li>It orders the certificate of the nodes from Let's Encrypt, for the names that a node terminates.</li>
-<li>It writes the routes of the Traefik of each node from the labels.</li>
+<li>It writes the Traefik routes of each node from the labels.</li>
 <li>It creates the Bunny geo records with their monitors. A new node gets DNS records only after its stack is up.</li>
 </ul>
 <h2 id="before-production">Before production<a class="headerlink" href="#before-production" title="Permanent link">&para;</a></h2>

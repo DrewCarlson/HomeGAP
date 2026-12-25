@@ -1419,6 +1419,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1559,6 +1565,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2411,7 +2498,7 @@
 
 
 <h1 id="private-services">Private services<a class="headerlink" href="#private-services" title="Permanent link">&para;</a></h1>
-<p>A private service is available only to the devices of the VPN. This page tells you how HomeGAP publishes a private service, and who can reach it.</p>
+<p>A private service is available only to VPN devices. This page tells you how HomeGAP publishes a private service, and who can reach it.</p>
 <h2 id="how-a-private-service-works">How a private service works<a class="headerlink" href="#how-a-private-service-works" title="Permanent link">&para;</a></h2>
 <p>With <code>homegap.access: private</code>, a service gets no public DNS record, no public port and no route on a node. HomeGAP gives the service a <strong>private name</strong>, which only VPN devices resolve and reach:</p>
 <ul>
@@ -2465,7 +2552,7 @@
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">hostname</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orc</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">access</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">private</span>
 </code></pre></div>
-<p>The Traefik of the homelab then serves the dashboard at <code>orc.&lt;domain&gt;</code>. With <code>dashboard.access: private</code>, which is the default, the name is a private name of the front door. Thus the front door needs <code>homegap.private_network</code>. See <a href="../client-addresses/#private-only-services">Private-only services</a>. The roles come from <code>homegap.roles</code> on the front door.</p>
+<p>The homelab Traefik then serves the dashboard at <code>orc.&lt;domain&gt;</code>. With <code>dashboard.access: private</code>, which is the default, the name is a private name of the front door. Thus the front door needs <code>homegap.private_network</code>. See <a href="../client-addresses/#private-only-services">Private-only services</a>. The roles come from <code>homegap.roles</code> on the front door.</p>
 <p>Without a private path on the front door, the dashboard has no route, and you get this error:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>dashboard.access is private, but the front door has no homegap.private_network: the dashboard has no route
 </code></pre></div>

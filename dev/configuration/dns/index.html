@@ -1435,6 +1435,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1575,6 +1581,87 @@
     
   
   Manage nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Alerts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trusted node
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/trusted-node-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host a trusted node
 
     
   </span>
@@ -2480,7 +2567,7 @@
 <li><code>ping</code>. Bunny sends a ping to the node. The answer shows only that the node is up.</li>
 <li><code>none</code>. Bunny does no check, and a failed node stays in the answers.</li>
 </ul>
-<p>With <code>http</code>, the Traefik of the node answers the request on port 80 at the IP address of the node. It sends the request over the mesh to one service of the homelab, with the health path of that service. That service is the front door. On a node that does not serve the front door, it is the first HTTP service of that node. The health path is the <code>homegap.healthcheck</code> label of the service (default <code>/</code>).</p>
+<p>With <code>http</code>, the Traefik on the node answers the request on port 80 at the IP address of the node. It sends the request over the mesh to one service of the homelab, with the health path of that service. That service is the front door. On a node that does not serve the front door, it is the first HTTP service of that node. The health path is the <code>homegap.healthcheck</code> label of the service (default <code>/</code>).</p>
 <p>If the service does not answer, the node answers 502, and Bunny shows the node as offline. A node with no HTTP service always answers 502. Thus, with the <code>http</code> monitor, Bunny shows such a node as offline.</p>
 <h2 id="failover">Failover<a class="headerlink" href="#failover" title="Permanent link">&para;</a></h2>
 <p>Bunny removes the offline members from a record set. A different node then answers. If all members are offline, Bunny returns all of them.</p>
